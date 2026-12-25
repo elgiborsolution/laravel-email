@@ -71,6 +71,7 @@ Apps without laravel-authentication must define Gates with these names.
   `SENDGRID_WEBHOOK_PUBLIC_KEY`. Requests without a valid signature, or with a timestamp older than
   `webhook.tolerance`, get `401` before anything is stored. With no key configured the webhook rejects
   everything; `SENDGRID_WEBHOOK_VERIFY=false` disables verification (local development only).
+  Events are de-duplicated by `sg_event_id`: a retried delivery stores nothing and changes nothing.
 - **Mass send**: `start` needs `Email.Broadcasts.Send`, is rate limited (`routes.send_throttle`) and only
   works on a `draft` broadcast (repeat calls get `409`), so recipients are never queued twice.
 - **No double delivery**: `SendEmailJob` has `$tries = 1` and skips recipients already marked sent. Failed
@@ -83,6 +84,7 @@ Apps without laravel-authentication must define Gates with these names.
 ## Upgrading to 2.0
 
 - Requires PHP 8.2+ and Laravel 12 or 13.
+- Run `php artisan migrate` (adds `le_email_events.sg_event_id` + unique index; re-publish migrations if you publish them).
 - Admin routes now require authentication (`auth:api`) and the permissions above. Create them, or change
   `routes.middleware` / define Gates. To relax, publish the config and edit `routes.middleware`.
 - The SendGrid webhook now requires a valid signature: set `SENDGRID_WEBHOOK_PUBLIC_KEY`.

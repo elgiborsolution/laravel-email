@@ -5,7 +5,7 @@ namespace ESolution\LaravelEmail\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
-use ESolution\LaravelEmail\Models\{BroadcastRecipient, EmailEvent, Suppression};
+use ESolution\LaravelEmail\Models\Suppression;
 
 class WebhookController extends Controller
 {
@@ -29,13 +29,22 @@ class WebhookController extends Controller
                 if ($row) { $recipientId = (int)$row->id; $email = $email ?: $row->email; }
             }
 
-            EmailEvent::create([
+            $sgEventId = isset($e['sg_event_id']) && is_scalar($e['sg_event_id']) ? (string) $e['sg_event_id'] : null;
+
+            // SendGrid retries deliveries: a known sg_event_id is a no-op (unique index makes this race-safe).
+            $inserted = DB::table('le_email_events')->insertOrIgnore([
                 'broadcast_id' => (int)($e['broadcast_id'] ?? 0) ?: null,
                 'recipient_id' => $recipientId ?: null,
+                'sg_event_id' => $sgEventId,
                 'event' => $event ?: 'unknown',
                 'provider' => 'sendgrid',
-                'payload' => $e,
+                'payload' => json_encode($e),
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
+            if (!$inserted) {
+                continue;
+            }
 
             if (in_array($event, ['bounce','dropped','spamreport','unsubscribe']) && $email) {
                 Suppression::updateOrCreate(

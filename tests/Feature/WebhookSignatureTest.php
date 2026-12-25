@@ -76,4 +76,16 @@ class WebhookSignatureTest extends TestCase
         $body = $this->payload();
         $this->send($body, $this->signed($body))->assertUnauthorized();
     }
+
+    public function test_repeated_event_is_a_no_op(): void
+    {
+        $body = json_encode([['event' => 'unsubscribe', 'email' => 'a@example.com', 'sg_event_id' => 'evt-1']]);
+        $this->send($body, $this->signed($body))->assertOk();
+        Suppression::where('email', 'a@example.com')->update(['reason' => 'manual']); // admin override after first delivery
+
+        $this->send($body, $this->signed($body))->assertOk(); // SendGrid retry
+
+        $this->assertSame(1, EmailEvent::count());
+        $this->assertSame('manual', Suppression::where('email', 'a@example.com')->value('reason'));
+    }
 }
