@@ -18,6 +18,7 @@ class BroadcastController extends Controller
             'template_id' => 'required|integer|exists:le_email_templates,id',
             'provider_key' => 'nullable|string',
             'headers' => 'nullable|array',
+            'headers.*' => 'string',
             'custom_args' => 'nullable|array',
         ]);
         $data['status'] = 'draft';
@@ -27,7 +28,7 @@ class BroadcastController extends Controller
     public function addRecipients(Request $r, Broadcast $broadcast)
     {
         $payload = $r->validate([
-            'recipients' => 'required|array',
+            'recipients' => 'required|array|max:'.(int) config('laravel_email.max_recipients_per_request', 1000),
             'recipients.*.email' => 'required|email',
             'recipients.*.name' => 'nullable|string',
         ]);
@@ -57,7 +58,11 @@ class BroadcastController extends Controller
         $rpm = (int) config('laravel_email.rate_limit_per_minute', 600);
         $delaySeconds = 60 / max(1, $rpm);
 
-        $broadcast->update(['status' => 'queued']);
+        // Atomic draft -> queued transition: a repeated or concurrent start must not queue everyone twice.
+        $claimed = Broadcast::whereKey($broadcast->id)->where('status', 'draft')->update(['status' => 'queued']);
+        if (!$claimed) {
+            return response()->json(['message' => 'Broadcast already started.'], 409);
+        }
 
         $i = 0;
         foreach (BroadcastRecipient::where('broadcast_id', $broadcast->id)->whereNull('sent_at')->cursor() as $rcpt) {

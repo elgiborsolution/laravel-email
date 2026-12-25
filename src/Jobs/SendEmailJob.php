@@ -16,6 +16,9 @@ class SendEmailJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    // Sending is not idempotent: never retry automatically (a retry could deliver twice).
+    public int $tries = 1;
+
     public int $broadcastId;
     public int $recipientId;
 
@@ -30,6 +33,10 @@ class SendEmailJob implements ShouldQueue
         $broadcast = Broadcast::findOrFail($this->broadcastId);
         $rcpt = BroadcastRecipient::findOrFail($this->recipientId);
 
+        if ($rcpt->sent_at) {
+            return; // already sent
+        }
+
         // Suppression check (global)
         if (Suppression::where('email', strtolower($rcpt->email))->exists()) {
             return; // skip sending
@@ -43,10 +50,10 @@ class SendEmailJob implements ShouldQueue
         $html = str_replace(
             ['{{name}}','{{email}}','{{unsubscribe_url}}','{{tracking_pixel}}'],
             [
-                $rcpt->name ?? '',
-                $rcpt->email,
-                $unsubscribeUrl,
-                '<img src="'.$trackUrl.'" alt="" width="1" height="1" style="display:none">'
+                e($rcpt->name ?? ''),
+                e($rcpt->email),
+                e($unsubscribeUrl),
+                '<img src="'.e($trackUrl).'" alt="" width="1" height="1" style="display:none">'
             ],
             $tpl->html ?? ''
         );
@@ -60,6 +67,7 @@ class SendEmailJob implements ShouldQueue
         $headers = $broadcast->headers ?? [];
         if (config('laravel_email.list_unsubscribe')) {
             $headers['List-Unsubscribe'] = '<'.$unsubscribeUrl.'>';
+            $headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
         }
 
         $message = [

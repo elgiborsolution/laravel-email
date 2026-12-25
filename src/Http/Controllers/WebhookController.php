@@ -11,6 +11,10 @@ class WebhookController extends Controller
 {
     public function sendgrid(Request $r)
     {
+        if (!$this->hasValidSendgridSignature($r)) {
+            return response()->json(['message' => 'Invalid signature.'], 401);
+        }
+
         $events = $r->json()->all();
         if (!is_array($events)) return response()->json(['ok'=>true]);
 
@@ -48,5 +52,30 @@ class WebhookController extends Controller
         }
 
         return response()->json(['ok'=>true]);
+    }
+
+    /**
+     * SendGrid Signed Event Webhook: ECDSA (P-256, SHA-256) over timestamp . raw body.
+     */
+    protected function hasValidSendgridSignature(Request $r): bool
+    {
+        $cfg = config('laravel_email.webhook');
+        if (!filter_var($cfg['verify'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+            return true;
+        }
+
+        $key = trim((string) ($cfg['sendgrid_public_key'] ?? ''));
+        $sig = base64_decode((string) $r->header('X-Twilio-Email-Event-Webhook-Signature'), true);
+        $ts = (string) $r->header('X-Twilio-Email-Event-Webhook-Timestamp');
+
+        if ($key === '' || !$sig || !ctype_digit($ts) || abs(time() - (int) $ts) > (int) ($cfg['tolerance'] ?? 300)) {
+            return false;
+        }
+
+        if (!str_contains($key, 'BEGIN PUBLIC KEY')) {
+            $key = "-----BEGIN PUBLIC KEY-----\n".chunk_split($key, 64, "\n")."-----END PUBLIC KEY-----\n";
+        }
+
+        return @openssl_verify($ts.$r->getContent(), $sig, $key, OPENSSL_ALGO_SHA256) === 1;
     }
 }

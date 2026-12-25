@@ -5,6 +5,7 @@ namespace ESolution\LaravelEmail\Drivers;
 use ESolution\LaravelEmail\Contracts\MailDriver;
 use SendGrid;
 use SendGrid\Mail\Mail;
+use RuntimeException;
 use Throwable;
 
 class SendGridDriver implements MailDriver
@@ -45,14 +46,30 @@ class SendGridDriver implements MailDriver
             $email->setMailSettings([ 'sandbox_mode' => ['enable' => true] ]);
         }
 
-        $sg = new SendGrid($this->config['api_key'] ?? '');
+        $options = ['curl' => [
+            CURLOPT_TIMEOUT => (int) ($this->config['timeout'] ?? 30),
+            CURLOPT_CONNECTTIMEOUT => (int) ($this->config['connect_timeout'] ?? 10),
+        ]];
+        if (!empty($this->config['host'])) {
+            $options['host'] = $this->config['host'];
+        }
+
+        $sg = new SendGrid($this->config['api_key'] ?? '', $options);
         try {
             $resp = $sg->send($email);
-            $headers = $resp->headers();
-            $mid = $headers['X-Message-Id'] ?? $headers['X-Message-ID'] ?? null;
-            return ['provider_message_id' => is_array($mid) ? ($mid[0]??null) : $mid];
         } catch (Throwable $e) {
-            return ['provider_message_id' => null];
+            // Message only (no request/credentials); the caller must not mark the recipient as sent.
+            throw new RuntimeException('SendGrid request failed: '.$e->getMessage(), 0);
         }
+        if ($resp->statusCode() < 200 || $resp->statusCode() >= 300) {
+            throw new RuntimeException('SendGrid rejected the message (HTTP '.$resp->statusCode().').');
+        }
+
+        foreach ($resp->headers(true) as $name => $value) {
+            if (strcasecmp($name, 'X-Message-Id') === 0) {
+                return ['provider_message_id' => $value];
+            }
+        }
+        return ['provider_message_id' => null];
     }
 }

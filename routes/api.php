@@ -3,25 +3,36 @@
 use Illuminate\Support\Facades\Route;
 use ESolution\LaravelEmail\Http\Controllers\{TemplateController,BroadcastController,WebhookController,TrackingController,SuppressionController};
 
-Route::prefix('laravel-email')->group(function(){
+$cfg = config('laravel_email.routes');
+$can = fn (string $key) => 'can:'.config("laravel_email.permissions.$key");
+$throttle = 'throttle:'.$cfg['send_throttle'];
+
+Route::prefix($cfg['prefix'])->middleware($cfg['middleware'])->group(function () use ($can, $throttle) {
     // templates
-    Route::post('/templates', [TemplateController::class, 'store']);
-    Route::get('/templates', [TemplateController::class, 'index']);
+    Route::post('/templates', [TemplateController::class, 'store'])->middleware($can('templates_create'));
+    Route::get('/templates', [TemplateController::class, 'index'])->middleware($can('templates_view'));
 
     // broadcasts
-    Route::post('/broadcasts', [BroadcastController::class, 'create']);
-    Route::post('/broadcasts/{broadcast}/recipients', [BroadcastController::class, 'addRecipients'])->whereNumber('broadcast');
-    Route::post('/broadcasts/{broadcast}/start', [BroadcastController::class, 'start'])->whereNumber('broadcast');
-
-    // webhook
-    Route::post('/webhook/sendgrid', [WebhookController::class, 'sendgrid'])->name('laravel_email.webhook.sendgrid');
-
-    // tracking & unsubscribe
-    Route::get('/t/{token}', [TrackingController::class, 'pixel'])->name('laravel_email.track');
-    Route::get('/u/{token}', [TrackingController::class, 'unsubscribe'])->name('laravel_email.unsubscribe');
+    Route::post('/broadcasts', [BroadcastController::class, 'create'])->middleware($can('broadcasts_create'));
+    Route::post('/broadcasts/{broadcast}/recipients', [BroadcastController::class, 'addRecipients'])
+        ->whereNumber('broadcast')->middleware([$can('broadcasts_edit'), $throttle]);
+    Route::post('/broadcasts/{broadcast}/start', [BroadcastController::class, 'start'])
+        ->whereNumber('broadcast')->middleware([$can('broadcasts_send'), $throttle]);
 
     // suppression list
-    Route::get('/suppressions', [SuppressionController::class, 'index']);
-    Route::post('/suppressions', [SuppressionController::class, 'store']);
-    Route::delete('/suppressions/{suppression}', [SuppressionController::class, 'destroy'])->whereNumber('suppression');
+    Route::get('/suppressions', [SuppressionController::class, 'index'])->middleware($can('suppressions_view'));
+    Route::post('/suppressions', [SuppressionController::class, 'store'])->middleware($can('suppressions_create'));
+    Route::delete('/suppressions/{suppression}', [SuppressionController::class, 'destroy'])
+        ->whereNumber('suppression')->middleware($can('suppressions_delete'));
+});
+
+Route::prefix($cfg['prefix'])->middleware($cfg['webhook_middleware'])->group(function () {
+    Route::post('/webhook/sendgrid', [WebhookController::class, 'sendgrid'])->name('laravel_email.webhook.sendgrid');
+});
+
+Route::prefix($cfg['prefix'])->middleware($cfg['public_middleware'])->group(function () {
+    Route::get('/t/{token}', [TrackingController::class, 'pixel'])->name('laravel_email.track');
+    Route::get('/u/{token}', [TrackingController::class, 'unsubscribe'])->name('laravel_email.unsubscribe');
+    // RFC 8058 one-click unsubscribe (List-Unsubscribe-Post)
+    Route::post('/u/{token}', [TrackingController::class, 'unsubscribe']);
 });
