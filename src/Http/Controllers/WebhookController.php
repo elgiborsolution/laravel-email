@@ -5,12 +5,16 @@ namespace ESolution\LaravelEmail\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
-use ESolution\LaravelEmail\Models\{BroadcastRecipient, EmailEvent, Suppression};
+use ESolution\LaravelEmail\Models\Suppression;
 
 class WebhookController extends Controller
 {
     public function sendgrid(Request $r)
     {
+        if (!$this->hasValidSendgridSignature($r)) {
+            return response()->json(['message' => 'Invalid signature.'], 401);
+        }
+
         $events = $r->json()->all();
         if (!is_array($events)) return response()->json(['ok'=>true]);
 
@@ -25,13 +29,22 @@ class WebhookController extends Controller
                 if ($row) { $recipientId = (int)$row->id; $email = $email ?: $row->email; }
             }
 
-            EmailEvent::create([
+            $sgEventId = isset($e['sg_event_id']) && is_scalar($e['sg_event_id']) ? (string) $e['sg_event_id'] : null;
+
+            // SendGrid retries deliveries: a known sg_event_id is a no-op (unique index makes this race-safe).
+            $inserted = DB::table('le_email_events')->insertOrIgnore([
                 'broadcast_id' => (int)($e['broadcast_id'] ?? 0) ?: null,
                 'recipient_id' => $recipientId ?: null,
+                'sg_event_id' => $sgEventId,
                 'event' => $event ?: 'unknown',
                 'provider' => 'sendgrid',
-                'payload' => $e,
+                'payload' => json_encode($e),
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
+            if (!$inserted) {
+                continue;
+            }
 
             if (in_array($event, ['bounce','dropped','spamreport','unsubscribe']) && $email) {
                 Suppression::updateOrCreate(
@@ -48,5 +61,30 @@ class WebhookController extends Controller
         }
 
         return response()->json(['ok'=>true]);
+    }
+
+    /**
+     * SendGrid Signed Event Webhook: ECDSA (P-256, SHA-256) over timestamp . raw body.
+     */
+    protected function hasValidSendgridSignature(Request $r): bool
+    {
+        $cfg = config('laravel_email.webhook');
+        if (!filter_var($cfg['verify'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
+            return true;
+        }
+
+        $key = trim((string) ($cfg['sendgrid_public_key'] ?? ''));
+        $sig = base64_decode((string) $r->header('X-Twilio-Email-Event-Webhook-Signature'), true);
+        $ts = (string) $r->header('X-Twilio-Email-Event-Webhook-Timestamp');
+
+        if ($key === '' || !$sig || !ctype_digit($ts) || abs(time() - (int) $ts) > (int) ($cfg['tolerance'] ?? 300)) {
+            return false;
+        }
+
+        if (!str_contains($key, 'BEGIN PUBLIC KEY')) {
+            $key = "-----BEGIN PUBLIC KEY-----\n".chunk_split($key, 64, "\n")."-----END PUBLIC KEY-----\n";
+        }
+
+        return @openssl_verify($ts.$r->getContent(), $sig, $key, OPENSSL_ALGO_SHA256) === 1;
     }
 }

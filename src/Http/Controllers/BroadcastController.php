@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use ESolution\LaravelEmail\Models\{Broadcast, BroadcastRecipient};
 use ESolution\LaravelEmail\Jobs\SendEmailJob;
 
@@ -18,8 +19,14 @@ class BroadcastController extends Controller
             'template_id' => 'required|integer|exists:le_email_templates,id',
             'provider_key' => 'nullable|string',
             'headers' => 'nullable|array',
+            'headers.*' => ['string', 'not_regex:/[\r\n]/'],
             'custom_args' => 'nullable|array',
         ]);
+        foreach (array_keys($data['headers'] ?? []) as $name) {
+            if (!$this->isAllowedHeaderName((string) $name)) {
+                throw ValidationException::withMessages(['headers' => "Header [$name] is not allowed."]);
+            }
+        }
         $data['status'] = 'draft';
         return Broadcast::create($data);
     }
@@ -27,9 +34,10 @@ class BroadcastController extends Controller
     public function addRecipients(Request $r, Broadcast $broadcast)
     {
         $payload = $r->validate([
-            'recipients' => 'required|array',
-            'recipients.*.email' => 'required|email',
-            'recipients.*.name' => 'nullable|string',
+            'recipients' => 'required|array|max:'.(int) config('laravel_email.max_recipients_per_request', 1000),
+            // email/name form the To header: no CR/LF.
+            'recipients.*.email' => ['required', 'email', 'not_regex:/[\r\n]/'],
+            'recipients.*.name' => ['nullable', 'string', 'not_regex:/[\r\n]/'],
         ]);
 
         $rows = [];
@@ -57,7 +65,11 @@ class BroadcastController extends Controller
         $rpm = (int) config('laravel_email.rate_limit_per_minute', 600);
         $delaySeconds = 60 / max(1, $rpm);
 
-        $broadcast->update(['status' => 'queued']);
+        // Atomic draft -> queued transition: a repeated or concurrent start must not queue everyone twice.
+        $claimed = Broadcast::whereKey($broadcast->id)->where('status', 'draft')->update(['status' => 'queued']);
+        if (!$claimed) {
+            return response()->json(['message' => 'Broadcast already started.'], 409);
+        }
 
         $i = 0;
         foreach (BroadcastRecipient::where('broadcast_id', $broadcast->id)->whereNull('sent_at')->cursor() as $rcpt) {
@@ -66,5 +78,17 @@ class BroadcastController extends Controller
         }
         $broadcast->update(['status' => 'sending']);
         return response()->json(['queued' => $i]);
+    }
+
+    /** Custom headers must not override addressing, content or headers the package sets itself. */
+    protected function isAllowedHeaderName(string $name): bool
+    {
+        if (!preg_match('/^[A-Za-z0-9-]+$/', $name)) {
+            return false;
+        }
+        $reserved = '/^(from|to|cc|bcc|reply-to|subject|content-.*|mime-version|return-path|sender'
+            .(config('laravel_email.list_unsubscribe') ? '|list-unsubscribe|list-unsubscribe-post' : '').')$/i';
+
+        return !preg_match($reserved, $name);
     }
 }
