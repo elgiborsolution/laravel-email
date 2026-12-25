@@ -35,8 +35,9 @@ class BroadcastController extends Controller
     {
         $payload = $r->validate([
             'recipients' => 'required|array|max:'.(int) config('laravel_email.max_recipients_per_request', 1000),
-            'recipients.*.email' => 'required|email',
-            'recipients.*.name' => 'nullable|string',
+            // email/name form the To header: no CR/LF.
+            'recipients.*.email' => ['required', 'email', 'not_regex:/[\r\n]/'],
+            'recipients.*.name' => ['nullable', 'string', 'not_regex:/[\r\n]/'],
         ]);
 
         $rows = [];

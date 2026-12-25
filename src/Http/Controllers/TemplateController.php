@@ -12,11 +12,12 @@ class TemplateController extends Controller
     {
         $data = $r->validate([
             'name' => 'required|string|unique:le_email_templates,name',
-            'subject' => 'required|string',
+            // subject/from_* end up in mail headers: no CR/LF (header injection).
+            'subject' => ['required', 'string', 'not_regex:/[\r\n]/'],
             'html' => 'nullable|string',
             'text' => 'nullable|string',
-            'from_email' => 'nullable|email',
-            'from_name' => 'nullable|string',
+            'from_email' => ['nullable', 'email', 'not_regex:/[\r\n]/'],
+            'from_name' => ['nullable', 'string', 'not_regex:/[\r\n]/'],
         ]);
         return EmailTemplate::create($data);
     }

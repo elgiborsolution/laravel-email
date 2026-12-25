@@ -82,6 +82,7 @@ Apps without laravel-authentication must define Gates with these names.
 - **Custom headers** on broadcasts: names must match `^[A-Za-z0-9-]+$`; addressing/content headers (`From`, `To`, `Cc`,
   `Bcc`, `Reply-To`, `Subject`, `Content-*`, `MIME-Version`, `Return-Path`, `Sender`, and `List-Unsubscribe*` while
   `list_unsubscribe` is on) are rejected case-insensitively; values must not contain CR/LF.
+- **Header-bound fields** (template `subject`, `from_name`, `from_email`; recipient `name`, `email`) reject CR/LF (422).
 - **Unsubscribe**: `GET` only shows a confirm page so link scanners cannot unsubscribe people; `POST` unsubscribes.
 - Outbound SendGrid calls use connect/request timeouts (`providers.*.timeout`, `connect_timeout`).
   The API key is never logged or included in exception messages.
