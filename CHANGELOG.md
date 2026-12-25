@@ -9,6 +9,8 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - SendGrid event webhook verifies the ECDSA signature and timestamp before storing anything; fails closed without a key.
 - Mass-send endpoints are rate limited; a broadcast can only be started once.
 - Webhook events are de-duplicated by `sg_event_id` (new migration adds a unique column); SendGrid retries are no-ops.
+- Broadcast custom headers: name allow-list, reserved addressing/content headers blocked, CR/LF rejected.
+- `GET /u/{token}` shows a confirm page; only `POST` unsubscribes (prefetch-safe).
 - Recipient name/email are HTML-escaped when merged into the HTML body.
 - Send jobs are never retried and skip already-sent recipients; SendGrid failures are no longer swallowed.
 - SendGrid HTTP calls have connect/request timeouts.

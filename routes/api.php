@@ -32,7 +32,7 @@ Route::prefix($cfg['prefix'])->middleware($cfg['webhook_middleware'])->group(fun
 
 Route::prefix($cfg['prefix'])->middleware($cfg['public_middleware'])->group(function () {
     Route::get('/t/{token}', [TrackingController::class, 'pixel'])->name('laravel_email.track');
-    Route::get('/u/{token}', [TrackingController::class, 'unsubscribe'])->name('laravel_email.unsubscribe');
-    // RFC 8058 one-click unsubscribe (List-Unsubscribe-Post)
-    Route::post('/u/{token}', [TrackingController::class, 'unsubscribe']);
+    // GET shows a confirm page; POST unsubscribes (confirm form and RFC 8058 one-click List-Unsubscribe-Post).
+    Route::get('/u/{token}', [TrackingController::class, 'confirmUnsubscribe'])->name('laravel_email.unsubscribe.confirm');
+    Route::post('/u/{token}', [TrackingController::class, 'unsubscribe'])->name('laravel_email.unsubscribe');
 });

@@ -53,7 +53,8 @@ Permission names live in `config('laravel_email.permissions')` and can be rename
 | `DELETE /suppressions/{id}` | `Email.Suppressions.Delete` | remove a suppression |
 | `POST /webhook/sendgrid` | none: SendGrid ECDSA signature | event webhook |
 | `GET /t/{token}` | none: random per-recipient token | 1x1 open pixel |
-| `GET\|POST /u/{token}` | none: random per-recipient token | unsubscribe (POST = RFC 8058 one-click) |
+| `GET /u/{token}` | none: random per-recipient token | unsubscribe confirmation page (changes nothing) |
+| `POST /u/{token}` | none: random per-recipient token | unsubscribe (confirm form and RFC 8058 one-click) |
 
 Create the permissions (with elgibor-solution/laravel-authentication v2):
 
@@ -78,6 +79,10 @@ Apps without laravel-authentication must define Gates with these names.
   sends (network error / non-2xx from SendGrid) throw and land in `failed_jobs` instead of being marked sent.
 - **HTML escaping**: `{{name}}`, `{{email}}`, `{{unsubscribe_url}}` are HTML-escaped in the HTML body (plain-text
   body stays raw). Template HTML itself is trusted: only give `Email.Templates.Create` to trusted users.
+- **Custom headers** on broadcasts: names must match `^[A-Za-z0-9-]+$`; addressing/content headers (`From`, `To`, `Cc`,
+  `Bcc`, `Reply-To`, `Subject`, `Content-*`, `MIME-Version`, `Return-Path`, `Sender`, and `List-Unsubscribe*` while
+  `list_unsubscribe` is on) are rejected case-insensitively; values must not contain CR/LF.
+- **Unsubscribe**: `GET` only shows a confirm page so link scanners cannot unsubscribe people; `POST` unsubscribes.
 - Outbound SendGrid calls use connect/request timeouts (`providers.*.timeout`, `connect_timeout`).
   The API key is never logged or included in exception messages.
 
@@ -88,6 +93,9 @@ Apps without laravel-authentication must define Gates with these names.
 - Admin routes now require authentication (`auth:api`) and the permissions above. Create them, or change
   `routes.middleware` / define Gates. To relax, publish the config and edit `routes.middleware`.
 - The SendGrid webhook now requires a valid signature: set `SENDGRID_WEBHOOK_PUBLIC_KEY`.
+- Unsubscribe links (`GET /u/{token}`, also in already-sent emails) now show a confirm page; the user clicks once more.
+  Mail clients using `List-Unsubscribe-Post` still unsubscribe in one step.
+- `POST /broadcasts` rejects reserved or malformed custom header names (422).
 - `POST /broadcasts/{id}/start` returns `409` for a broadcast that is not `draft`.
 - `SendGridDriver::send()` throws `RuntimeException` on failure instead of returning a null message id.
 - Removed unused config keys `webhook.route`, `routes.track`, `routes.unsubscribe`; added `routes.*`,
