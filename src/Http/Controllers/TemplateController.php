@@ -8,6 +8,7 @@ use ESolution\LaravelEmail\Models\EmailTemplate;
 
 class TemplateController extends Controller
 {
+    /** Create an email template. */
     public function store(Request $r)
     {
         $data = $r->validate([
@@ -22,6 +23,7 @@ class TemplateController extends Controller
         return EmailTemplate::create($data);
     }
 
+    /** List email templates, newest first (50 per page). */
     public function index()
     {
         return EmailTemplate::query()->latest()->paginate(50);

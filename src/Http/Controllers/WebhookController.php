@@ -3,12 +3,21 @@
 namespace ESolution\LaravelEmail\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Dedoc\Scramble\Attributes\HeaderParameter;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use ESolution\LaravelEmail\Models\{BroadcastRecipient, Suppression};
 
 class WebhookController extends Controller
 {
+    /**
+     * SendGrid Event Webhook receiver.
+     *
+     * Body: JSON array of SendGrid event objects. Verified with the Signed Event Webhook (ECDSA) over
+     * timestamp + raw body, when `webhook.verify` is on. Duplicate `sg_event_id`s are ignored; bounce, dropped,
+     * spamreport and unsubscribe events add the address to the suppression list.
+     */
+    #[HeaderParameter('X-Twilio-Email-Event-Webhook-Timestamp', 'Unix timestamp signed together with the body; must be within `webhook.tolerance` seconds.', required: true, type: 'string')]
     public function sendgrid(Request $r)
     {
         if (!$this->hasValidSendgridSignature($r)) {

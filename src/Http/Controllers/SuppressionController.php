@@ -8,6 +8,11 @@ use ESolution\LaravelEmail\Models\Suppression;
 
 class SuppressionController extends Controller
 {
+    /**
+     * List suppressed addresses (50 per page).
+     *
+     * @queryParam q Filter by email substring.
+     */
     public function index(Request $r)
     {
         return Suppression::query()
@@ -15,6 +20,7 @@ class SuppressionController extends Controller
             ->orderByDesc('id')->paginate(50);
     }
 
+    /** Add or update a suppressed address (reason defaults to `manual`). */
     public function store(Request $r)
     {
         $data = $r->validate([
@@ -26,6 +32,7 @@ class SuppressionController extends Controller
         return Suppression::updateOrCreate(['email'=>$data['email']], ['reason'=>$data['reason']]);
     }
 
+    /** Remove an address from the suppression list. */
     public function destroy(Suppression $suppression)
     {
         $suppression->delete();

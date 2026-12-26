@@ -32,7 +32,7 @@ php artisan queue:work                                       # sends run as queu
 - Command `laravel-email:requeue-stuck {--minutes=60}` — re-dispatches `queued` recipients of running broadcasts; lists, never re-sends, `sending` ones.
 - Template placeholders: `{{name}}`, `{{email}}`, `{{unsubscribe_url}}` (HTML-escaped in html, raw in text), `{{tracking_pixel}}` (html only).
 
-Routes (prefix `routes.prefix`, default `laravel-email`):
+Routes (prefix `routes.prefix`, default `laravel-email`; full spec with request/response schemas in `docs/openapi.json`):
 
 | Method | Path | Ability | Purpose |
 |---|---|---|---|
@@ -110,6 +110,7 @@ returns a stub `MailDriver` (pattern in `tests/Feature/BroadcastDeliveryTest.php
 
 - `composer install`, `composer test` (PHPUnit + Orchestra Testbench). Tests in `tests/Feature`.
 - `composer validate --strict`, `composer audit`.
+- `composer openapi` regenerates `docs/openapi.json` (dedoc/scramble via Testbench, `tools/openapi.php`); `composer openapi:check` fails if it is stale (CI, PHP 8.4/Laravel 13 cell). Rerun after changing routes, controllers, validation rules or models.
 - CI (`.github/workflows/ci.yml`): PHP 8.3/Laravel 12, PHP 8.4/Laravel 13.
 - CHANGELOG.md (Keep a Changelog) entry per release; SemVer; git tags without prefix (`2.1.0`).
 

@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.3.0] - 2026-12-26
+
+### Added
+- `docs/openapi.json`: OpenAPI 3.1 spec of every route (request/response schemas, `x-permission` per admin route,
+  SendGrid signature headers on the webhook), generated with dedoc/scramble via `composer openapi`;
+  `composer openapi:check` fails on drift and runs in CI (PHP 8.4/Laravel 13 cell).
+- PHPDoc summaries and Scramble attributes (`HeaderParameter`, `Response`) on controllers for the spec;
+  attributes are inert at runtime (scramble is a dev dependency only).
+
+### Removed
+- Postman collection (`ESolution Laravel Email.postman_collection.json`); use `docs/openapi.json` (importable into Postman).
+
 ## [2.2.0] - 2026-12-26
 
 ### Fixed

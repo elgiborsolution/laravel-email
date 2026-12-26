@@ -12,6 +12,7 @@ use ESolution\LaravelEmail\Jobs\SendEmailJob;
 
 class BroadcastController extends Controller
 {
+    /** Create a draft broadcast from a template. */
     public function create(Request $r)
     {
         $data = $r->validate([
@@ -31,6 +32,7 @@ class BroadcastController extends Controller
         return Broadcast::create($data);
     }
 
+    /** Add recipients to a broadcast; addresses already on it are ignored. Returns the number added. */
     public function addRecipients(Request $r, Broadcast $broadcast)
     {
         $payload = $r->validate([
@@ -56,6 +58,7 @@ class BroadcastController extends Controller
         return response()->json(['added' => $added]);
     }
 
+    /** Queue a draft broadcast for sending (rate-limited per `rate_limit_per_minute`); 409 if already started. */
     public function start(Request $r, Broadcast $broadcast)
     {
         $rpm = (int) config('esolution_email.rate_limit_per_minute', 600);
