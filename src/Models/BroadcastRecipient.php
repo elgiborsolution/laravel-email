@@ -2,10 +2,14 @@
 
 namespace ESolution\LaravelEmail\Models;
 
+use ESolution\LaravelEmail\Database\Factories\BroadcastRecipientFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class BroadcastRecipient extends Model
 {
+    use HasFactory;
+
     protected $table = 'le_broadcast_recipients';
     protected $fillable = ['broadcast_id','email','name','token','status','error','sent_at','provider_message_id','opened_at','unsubscribed_at','bounced_at'];
     protected $casts = [
@@ -22,5 +26,10 @@ class BroadcastRecipient extends Model
             ?? \Illuminate\Support\Facades\DB::table('le_broadcast_recipient_token_aliases')->where('token', $token)->value('recipient_id');
 
         return $id ? (int) $id : null;
+    }
+
+    protected static function newFactory(): BroadcastRecipientFactory
+    {
+        return BroadcastRecipientFactory::new();
     }
 }

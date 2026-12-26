@@ -11,10 +11,13 @@ use Throwable;
 class SendGridDriver implements MailDriver
 {
     protected array $config;
+    /** @var (\Closure(Mail, array): \SendGrid\Response)|null Test seam (SendGridFake); null = real SendGrid API. */
+    protected ?\Closure $transport;
 
-    public function __construct(array $config)
+    public function __construct(array $config, ?\Closure $transport = null)
     {
         $this->config = $config;
+        $this->transport = $transport;
     }
 
     public function send(array $message): array
@@ -54,9 +57,10 @@ class SendGridDriver implements MailDriver
             $options['host'] = $this->config['host'];
         }
 
-        $sg = new SendGrid($this->config['api_key'] ?? '', $options);
         try {
-            $resp = $sg->send($email);
+            $resp = $this->transport
+                ? ($this->transport)($email, $options)
+                : (new SendGrid($this->config['api_key'] ?? '', $options))->send($email);
         } catch (Throwable $e) {
             // Message only (no request/credentials); the caller must not mark the recipient as sent.
             throw new RuntimeException('SendGrid request failed: '.$e->getMessage(), 0);
