@@ -7,12 +7,13 @@ open tracking, one-click unsubscribe and a global suppression list.
 
 ```bash
 composer require elgibor-solution/laravel-email
-php artisan vendor:publish --tag=laravel-email-config       # optional; writes config/esolution_email.php
+php artisan laravel-email:install                            # optional; publishes config/esolution_email.php
 php artisan migrate                                          # migrations are auto-loaded
 php artisan queue:work                                       # sends run as queued jobs
 ```
 
-- Provider `ESolution\LaravelEmail\LaravelEmailServiceProvider` is auto-discovered; it always loads routes and migrations.
+- Provider `ESolution\LaravelEmail\LaravelEmailServiceProvider` is auto-discovered; it loads migrations, and routes unless `routes.enabled` is false.
+- Requires `elgibor-solution/laravel-support` ^1.0 (`PackageRoutes`, `ApiResponse`, `LegacyConfig`, `InstallsPackage`).
 - Publish tags: `laravel-email-config`, `laravel-email-migrations` (optional copies; migrations are auto-loaded).
 - Env: `SENDGRID_API_KEY`, `SENDGRID_WEBHOOK_PUBLIC_KEY` (webhook rejects all without it), `MAIL_FROM_ADDRESS`,
   `MAIL_FROM_NAME`; optional `LAREMAIL_STRATEGY`, `LAREMAIL_DEFAULT`, `LAREMAIL_RPM`, `LAREMAIL_SEND_THROTTLE`,
@@ -30,6 +31,7 @@ php artisan queue:work                                       # sends run as queu
   `BroadcastRecipient` (`le_broadcast_recipients`, `idForToken(?string $token): ?int` resolves aliased tokens),
   `EmailEvent` (`le_email_events`), `Suppression` (`le_suppressions`).
 - Command `laravel-email:requeue-stuck {--minutes=60}` — re-dispatches `queued` recipients of running broadcasts; lists, never re-sends, `sending` ones.
+- Command `laravel-email:install {--force}` — publishes `laravel-email-config` (skips an existing file unless `--force`), prints permissions and next steps.
 - Template placeholders: `{{name}}`, `{{email}}`, `{{unsubscribe_url}}` (HTML-escaped in html, raw in text), `{{tracking_pixel}}` (html only).
 
 Routes (prefix `routes.prefix`, default `laravel-email`; full spec with request/response schemas in `docs/openapi.json`):
@@ -49,20 +51,25 @@ Routes (prefix `routes.prefix`, default `laravel-email`; full spec with request/
 | GET | `/u/{token}` | none (recipient token) | Unsubscribe confirm page, no change (`laravel_email.unsubscribe.confirm`) |
 | POST | `/u/{token}` | none (recipient token) | Unsubscribe, RFC 8058 one-click (`laravel_email.unsubscribe`) |
 
-Admin routes use `routes.middleware` (`['api', 'auth:api']`); webhook `routes.webhook_middleware` (`['api']`);
-pixel/unsubscribe `routes.public_middleware` (`['api', 'throttle:120,1']`).
+Admin routes are `PackageRoutes::api('esolution_email', ...)` with `routes.middleware` (`['api', 'auth:api']`); webhook
+`PackageRoutes::webhooks()` with `routes.webhook_middleware` (`['api']`); pixel/unsubscribe `webhooks()` with
+`routes.public_middleware` (`['api', 'throttle:120,1']`).
+
+Responses: both envelope modes are supported and tested. `ELGIBOR_RESPONSE_ENVELOPE` off (default) = byte-identical
+2.4.0 bodies (`tests/Fixtures/legacy/responses.json`, `LegacyResponsesTest`); on = `ApiResponse::success|created|paginated|error`
+on the admin routes (old body -> `data`). Webhook, pixel and unsubscribe responses never change.
 
 ## Config
 
-`config/esolution_email.php` (config key `esolution_email`). Deprecated until 3.0: an app's published
-`config/laravel_email.php` (old key) is merged on top at boot (lists replace); code reads only `esolution_email`.
+`config/esolution_email.php` (config key `esolution_email`). The old `laravel_email` key was removed in 3.0: if it is
+set (a published `config/laravel_email.php`), boot raises `LegacyConfigException` (maintenance commands only warn).
 
 | Key | Meaning |
 |---|---|
 | `strategy` | `round_robin` or `fixed` provider selection. |
 | `default_provider` | Provider key for `fixed`. |
 | `providers` | Named accounts: `driver`, `api_key`, `from_email`, `from_name`, `sandbox_mode`, `host`, `timeout`, `connect_timeout`. |
-| `routes` | `prefix`, `middleware`, `send_throttle`, `webhook_middleware`, `public_middleware`. |
+| `routes` | `enabled`, `prefix`, `middleware`, `send_throttle`, `webhook_middleware`, `public_middleware`. |
 | `permissions` | Route key => ability name (renameable). |
 | `webhook` | `sendgrid_public_key`, `verify`, `tolerance` (seconds). |
 | `rate_limit_per_minute` | Delay spacing of send jobs on start. |
@@ -114,6 +121,7 @@ with no matching row is stored as `null` (no FK error, still `200`). `bounce`/`d
 - Suppressed addresses are skipped (`skipped`) before sending.
 - API key never logged or put in exception messages; SendGrid calls have timeouts.
 - Tokens of merged duplicate recipients stay valid (`le_broadcast_recipient_token_aliases`).
+- Both envelope modes: `ELGIBOR_RESPONSE_ENVELOPE` off = byte-identical legacy bodies (golden test); on = laravel-support envelope on admin routes only.
 - Released migrations are immutable: new migration for schema changes, with rerun-safe guards (`hasTable`/`hasColumn`/`hasIndex`).
 
 ## Working on this repo
@@ -121,9 +129,7 @@ with no matching row is stored as `null` (no FK error, still `200`). `bounce`/`d
 - `composer install`, `composer test` (PHPUnit + Orchestra Testbench). Tests in `tests/Feature`.
 - `composer validate --strict`, `composer audit`.
 - `composer openapi` regenerates `docs/openapi.json` (dedoc/scramble via Testbench, `tools/openapi.php`); `composer openapi:check` fails if it is stale (CI, PHP 8.4/Laravel 13 cell). Rerun after changing routes, controllers, validation rules or models.
-- CI (`.github/workflows/ci.yml`): PHP 8.3/Laravel 12, PHP 8.4/Laravel 13.
+- `composer analyse` (PHPStan level 5 + `phpstan-baseline.neon`; fix new findings, don't baseline them); `vendor/bin/esol-lint readme README.md`.
+- CI (`.github/workflows/ci.yml`): PHP 8.3/8.4 x Laravel 12/13; openapi:check, analyse and README lint in the 8.4/13 cell.
+- Golden fixtures: re-record only on purpose (`RECORD_LEGACY=1`, never in CI).
 - CHANGELOG.md (Keep a Changelog) entry per release; SemVer; git tags without prefix (`2.1.0`).
-
-### Planned (next major)
-
-- Remove the legacy `laravel_email` config key fallback (renamed to `esolution_email` in 2.2).

@@ -18,6 +18,8 @@ return [
     ],
 
     'routes' => [
+        // false: the package registers no routes (prefix may then be omitted).
+        'enabled' => true,
         'prefix' => 'laravel-email',
         // Admin API (templates, broadcasts, suppressions).
         'middleware' => ['api', 'auth:api'],

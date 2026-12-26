@@ -2,6 +2,7 @@
 
 namespace ESolution\LaravelEmail\Tests;
 
+use ElgiborSolution\Support\SupportServiceProvider;
 use ESolution\LaravelEmail\LaravelEmailServiceProvider;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -14,7 +15,7 @@ abstract class TestCase extends BaseTestCase
 
     protected function getPackageProviders($app)
     {
-        return [LaravelEmailServiceProvider::class];
+        return [SupportServiceProvider::class, LaravelEmailServiceProvider::class];
     }
 
     protected function defineEnvironment($app)

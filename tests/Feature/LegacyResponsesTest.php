@@ -145,6 +145,7 @@ class LegacyResponsesTest extends TestCase
     protected function scenario(): array
     {
         $out = [];
+        $id = fn (TestResponse $r) => $r->json('data.id') ?? $r->json('id'); // on / off mode
         $rec = function (string $case, TestResponse $r) use (&$out): TestResponse {
             $out[$case] = ['status' => $r->getStatusCode(), 'body' => (string) $r->getContent()];
 
@@ -158,15 +159,15 @@ class LegacyResponsesTest extends TestCase
         $rec('forbidden_403', $this->getJson('/laravel-email/templates'));
 
         $this->userWith($all);
-        $template = $rec('template_store_201', $this->postJson('/laravel-email/templates', [
+        $template = $id($rec('template_store_201', $this->postJson('/laravel-email/templates', [
             'name' => 'welcome', 'subject' => 'Hi {{name}}', 'html' => '<p>Hi</p>', 'text' => 'Hi',
-        ]))->json('id');
+        ])));
         $rec('template_store_422', $this->postJson('/laravel-email/templates', ['name' => 'welcome']));
         $rec('templates_index_200', $this->getJson('/laravel-email/templates'));
 
-        $broadcast = $rec('broadcast_create_201', $this->postJson('/laravel-email/broadcasts', [
+        $broadcast = $id($rec('broadcast_create_201', $this->postJson('/laravel-email/broadcasts', [
             'name' => 'Launch', 'template_id' => $template, 'headers' => ['X-Campaign' => 'launch'], 'custom_args' => ['c' => '1'],
-        ]))->json('id');
+        ])));
         $rec('broadcast_create_422', $this->postJson('/laravel-email/broadcasts', ['name' => 'x', 'template_id' => $template, 'headers' => ['From' => 'evil']]));
         $rec('recipients_add_200', $this->postJson("/laravel-email/broadcasts/{$broadcast}/recipients", [
             'recipients' => [['email' => 'Ana@example.com', 'name' => 'Ana'], ['email' => 'bo@example.com']],
@@ -176,7 +177,7 @@ class LegacyResponsesTest extends TestCase
         $rec('start_200', $this->postJson("/laravel-email/broadcasts/{$broadcast}/start"));
         $rec('start_409', $this->postJson("/laravel-email/broadcasts/{$broadcast}/start"));
 
-        $suppression = $rec('suppression_store_201', $this->postJson('/laravel-email/suppressions', ['email' => 'Spam@example.com']))->json('id');
+        $suppression = $id($rec('suppression_store_201', $this->postJson('/laravel-email/suppressions', ['email' => 'Spam@example.com'])));
         $rec('suppression_store_200_existing', $this->postJson('/laravel-email/suppressions', ['email' => 'spam@example.com', 'reason' => 'spam']));
         $rec('suppression_store_422', $this->postJson('/laravel-email/suppressions', ['email' => 'nope', 'reason' => 'other']));
         $rec('suppressions_index_200', $this->getJson('/laravel-email/suppressions?q=spam'));

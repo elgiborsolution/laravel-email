@@ -3,6 +3,7 @@
 namespace ESolution\LaravelEmail\Http\Controllers;
 
 use Illuminate\Http\Request;
+use ElgiborSolution\Support\Http\ApiResponse;
 use Illuminate\Routing\Controller;
 use ESolution\LaravelEmail\Models\Suppression;
 
@@ -15,9 +16,11 @@ class SuppressionController extends Controller
      */
     public function index(Request $r)
     {
-        return Suppression::query()
+        $page = Suppression::query()
             ->when($r->query('q'), fn($q,$v)=>$q->where('email','like',"%$v%"))
             ->orderByDesc('id')->paginate(50);
+
+        return ApiResponse::enabled() ? ApiResponse::paginated($page) : $page;
     }
 
     /** Add or update a suppressed address (reason defaults to `manual`). */
@@ -29,13 +32,19 @@ class SuppressionController extends Controller
         ]);
         $data['email'] = strtolower($data['email']);
         $data['reason'] = $data['reason'] ?? 'manual';
-        return Suppression::updateOrCreate(['email'=>$data['email']], ['reason'=>$data['reason']]);
+        $suppression = Suppression::updateOrCreate(['email'=>$data['email']], ['reason'=>$data['reason']]);
+
+        if (! ApiResponse::enabled()) {
+            return $suppression;
+        }
+
+        return $suppression->wasRecentlyCreated ? ApiResponse::created($suppression) : ApiResponse::success($suppression);
     }
 
     /** Remove an address from the suppression list. */
     public function destroy(Suppression $suppression)
     {
         $suppression->delete();
-        return response()->json(['deleted'=>true]);
+        return ApiResponse::enabled() ? ApiResponse::success(['deleted' => true]) : response()->json(['deleted'=>true]);
     }
 }

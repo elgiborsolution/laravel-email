@@ -2,13 +2,13 @@
 
 Package Laravel untuk broadcast email multi-provider (SendGrid-ready) dengan template, tracking event, **global suppression list**, dan optimasi deliverability.
 
-## Install
+## Installation
 ```bash
 composer require elgibor-solution/laravel-email
-php artisan vendor:publish --tag=laravel-email-config
-php artisan vendor:publish --tag=laravel-email-migrations
+php artisan laravel-email:install     # publishes config/esolution_email.php (keeps an edited file; --force overwrites)
 php artisan migrate
 ```
+Requires PHP 8.3+, Laravel 12 or 13 and `elgibor-solution/laravel-support` ^1.0 (installed automatically).
 Tambahkan ENV:
 ```env
 SENDGRID_API_KEY=SG_xxx
@@ -72,19 +72,49 @@ Check progress in `le_broadcast_recipients.status` (`queued`, `sending`, `sent`,
 `sent_at`, `opened_at`, `unsubscribed_at`, `bounced_at`, `provider_message_id`, `error` columns. The package
 has no read endpoint for broadcasts or recipients: query the models (`ESolution\LaravelEmail\Models\*`) directly.
 
-## Configuration (`config/esolution_email.php`, key `esolution_email`)
+## Configuration
+
+File `config/esolution_email.php`, config key `esolution_email`.
 
 | Key | Meaning |
 |---|---|
 | `strategy` | `round_robin` (rotate over `providers` per send, within a worker process) or `fixed` (`default_provider`). |
 | `default_provider` | Provider key used by `fixed`. |
 | `providers` | Named accounts: `driver` (`sendgrid`), `api_key`, `from_email`, `from_name`, `sandbox_mode`, optional `host`, `timeout`, `connect_timeout`. |
-| `routes` | `prefix`, admin `middleware`, `send_throttle`, `webhook_middleware`, `public_middleware`. |
+| `routes` | `enabled` (`false` = no routes), `prefix`, admin `middleware`, `send_throttle`, `webhook_middleware`, `public_middleware`. |
 | `permissions` | Ability name per admin route (see table below). |
 | `webhook` | `sendgrid_public_key`, `verify`, `tolerance`. |
 | `rate_limit_per_minute` | Spacing of send jobs when a broadcast starts. |
 | `max_recipients_per_request` | Max recipients per add-recipients call (default 1000). |
 | `list_unsubscribe` | Add `List-Unsubscribe` + `List-Unsubscribe-Post` headers (default `true`). |
+
+### Response envelope (`ELGIBOR_RESPONSE_ENVELOPE`)
+
+Off by default: the admin API answers exactly as in 2.x (raw models, Laravel paginators, `{"added": n}`,
+`{"queued": n}`, `{"deleted": true}`, `{"message": ...}` on `409`, Laravel's default error bodies).
+With `ELGIBOR_RESPONSE_ENVELOPE=true` (laravel-support, one switch per app) the admin routes answer
+`{status, message, data, errors}`: the old body becomes `data`, the two lists become `data` + `meta`
+(`current_page`, `per_page`, `total`, `last_page`), and errors (401, 403, 404 `Not found.`, 409, 422, 500
+`Server error.`) render as the envelope:
+
+```json
+{"status": 200, "message": "OK", "data": {"queued": 2}, "errors": null}
+{"status": 409, "message": "Broadcast already started.", "data": null, "errors": null}
+```
+
+The SendGrid webhook, open pixel and unsubscribe pages keep their formats in both modes.
+
+## Permissions
+
+Every admin route checks a `can:` ability from `config('esolution_email.permissions')` (renameable):
+`Email.Templates.View`, `Email.Templates.Create`, `Email.Broadcasts.Create`, `Email.Broadcasts.Edit`,
+`Email.Broadcasts.Send`, `Email.Suppressions.View`, `Email.Suppressions.Create`, `Email.Suppressions.Delete`.
+What each allows and how to create them: see [Routes & permissions](#routes--permissions-prefix-laravel-email).
+
+## Events
+
+None. The package fires no Laravel events: read delivery state from `le_broadcast_recipients` and
+`le_email_events` (see [SendGrid webhook setup](#sendgrid-webhook-setup)).
 
 ## Tables
 
@@ -178,46 +208,20 @@ Apps without laravel-authentication must define Gates with these names.
 - Outbound SendGrid calls use connect/request timeouts (`providers.*.timeout`, `connect_timeout`).
   The API key is never logged or included in exception messages.
 
-## Upgrading to 2.2
-
-- The config key and file are renamed `laravel_email` → `esolution_email` (`config/esolution_email.php`).
-  `vendor:publish --tag=laravel-email-config` now writes `config/esolution_email.php`.
-- **Deprecated, still works until 3.0**: an already published `config/laravel_email.php` is merged on top of
-  `esolution_email` at boot (nested keys override; lists such as `routes.middleware` replace the default list),
-  so nothing changes for existing apps. To migrate: rename your file to `config/esolution_email.php` and change any
-  `config('laravel_email...')` calls in your app to `config('esolution_email...')`. Don't keep both files: the old one wins.
-- If both `config/laravel_email.php` and `config/esolution_email.php` exist, a deprecation warning is logged once per boot.
-- Route names (`laravel_email.track`, `laravel_email.unsubscribe`, ...), the URL prefix, publish tags and env vars are unchanged.
-
-## Upgrading to 2.1
-
-- Run `php artisan migrate` (re-publish migrations if you publish them). The migration collapses duplicate
-  recipients per broadcast (keeps the sent row, else the oldest; moves their events; the merged rows' tokens
-  stay valid via `le_broadcast_recipient_token_aliases`, so unsubscribe/tracking links in sent emails keep working), then adds the unique
-  index and the `status` / `error` columns. Already-sent rows get `status = sent`.
-- `POST /broadcasts/{id}/recipients` returns `added` = rows actually inserted (duplicates are ignored, not updated).
-
-## Upgrading to 2.0
-
-- Requires PHP 8.2+ and Laravel 12 or 13.
-- Run `php artisan migrate` (adds `le_email_events.sg_event_id` + unique index; re-publish migrations if you publish them).
-- Admin routes now require authentication (`auth:api`) and the permissions above. Create them, or change
-  `routes.middleware` / define Gates. To relax, publish the config and edit `routes.middleware`.
-- The SendGrid webhook now requires a valid signature: set `SENDGRID_WEBHOOK_PUBLIC_KEY`.
-- Unsubscribe links (`GET /u/{token}`, also in already-sent emails) now show a confirm page; the user clicks once more.
-  Mail clients using `List-Unsubscribe-Post` still unsubscribe in one step.
-- `POST /broadcasts` rejects reserved or malformed custom header names (422).
-- `POST /broadcasts/{id}/start` returns `409` for a broadcast that is not `draft`.
-- `SendGridDriver::send()` throws `RuntimeException` on failure instead of returning a null message id.
-- Removed unused config keys `webhook.route`, `routes.track`, `routes.unsubscribe`; added `routes.*`,
-  `permissions`, `webhook.*`, `max_recipients_per_request`, provider `timeout`/`connect_timeout`/`host`.
-  Re-publish or merge your published config.
-
 ## Testing
 
 ```bash
 composer test
 ```
+
+Testing in your app (SendGrid fake, signed webhook builder, factories): see [below](#testing-in-your-app).
+
+## Upgrading
+
+3.0 removes the `laravel_email` config fallback (a leftover `config/laravel_email.php` now fails loudly until it
+is merged into `config/esolution_email.php` and deleted), adds `routes.enabled`, the optional response envelope
+and `laravel-email:install`, and requires PHP 8.3 + laravel-support. Step-by-step notes for every major:
+[UPGRADE.md](UPGRADE.md).
 
 ## Global Suppression List
 - Tabel: `le_suppressions (email UNIQUE, reason ENUM)`

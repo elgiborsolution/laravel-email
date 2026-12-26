@@ -2,7 +2,8 @@
 
 > Laravel package for broadcast email over SendGrid: templates with placeholders, draft broadcasts with recipients, queued per-recipient sends that deliver at most once, a signed (ECDSA) SendGrid event webhook, open-tracking pixel, RFC 8058 one-click unsubscribe and a global suppression list. Admin HTTP API under `/laravel-email` guarded by `auth:api` and `Email.*` permissions.
 
-- Config key `esolution_email` (`config/esolution_email.php`; old `laravel_email` key/file still honoured until 3.0); publish tags `laravel-email-config`, `laravel-email-migrations` (migrations auto-loaded).
+- Config key `esolution_email` (`config/esolution_email.php`; the old `laravel_email` key fails loudly since 3.0); `php artisan laravel-email:install`; publish tags `laravel-email-config`, `laravel-email-migrations` (migrations auto-loaded).
+- Requires `elgibor-solution/laravel-support` ^1.0. Optional response envelope (`ELGIBOR_RESPONSE_ENVELOPE=true`) on the admin API; off = 2.x bodies.
 - Permissions: `Email.Templates.View|Create`, `Email.Broadcasts.Create|Edit|Send`, `Email.Suppressions.View|Create|Delete`.
 - No Laravel events; state is in `le_broadcast_recipients` and `le_email_events`.
 
@@ -11,6 +12,7 @@
 - [README](https://github.com/elgiborsolution/laravel-email/blob/main/README.md): install, quick start, routes and permissions, security notes, upgrading
 - [AGENTS.md](https://github.com/elgiborsolution/laravel-email/blob/main/AGENTS.md): API, config, webhook behaviour, invariants for developers and agents
 - [CHANGELOG](https://github.com/elgiborsolution/laravel-email/blob/main/CHANGELOG.md)
+- [UPGRADE](https://github.com/elgiborsolution/laravel-email/blob/main/UPGRADE.md): breaking changes per major with before/after
 - [OpenAPI](https://github.com/elgiborsolution/laravel-email/blob/main/docs/openapi.json): OpenAPI 3.1 spec of every route with request/response schemas and required permission (`x-permission`)
 - [Config file](https://github.com/elgiborsolution/laravel-email/blob/main/config/esolution_email.php)
 

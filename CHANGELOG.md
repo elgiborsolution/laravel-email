@@ -2,6 +2,29 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.0.0] - 2026-12-26
+
+### Breaking
+See [UPGRADE.md](UPGRADE.md#from-2x-to-30).
+- Requires `elgibor-solution/laravel-support` ^1.0 and PHP ^8.3 (Laravel 12 or 13, unchanged).
+- Removed the `laravel_email` config shim: a published `config/laravel_email.php` is no longer merged; it now throws
+  `LegacyConfigException` (HTTP, queue workers, `route:cache`, `config:cache`, package commands) until its values are
+  moved to `config/esolution_email.php` and the file is deleted. Maintenance commands (`package:discover`,
+  `vendor:publish`, `config:clear`, `laravel-email:install`, ...) only warn.
+- Routes register through laravel-support `PackageRoutes`: admin routes are `api()` routes (envelope errors when
+  enabled), the SendGrid webhook, open pixel and unsubscribe routes are `webhooks()` routes (never enveloped).
+  URLs, route names and middleware are unchanged.
+
+### Added
+- `routes.enabled` (default `true`): `false` registers no routes.
+- Optional response envelope (`ELGIBOR_RESPONSE_ENVELOPE=true`, laravel-support): admin API answers
+  `{status, message, data, errors}` (+ `meta` on the two lists) and renders errors as the envelope. Off by default:
+  responses are byte-identical to 2.4.0 (golden tests in `tests/Fixtures/legacy`).
+- `php artisan laravel-email:install {--force}`: publishes `laravel-email-config` (keeps edited files unless
+  `--force`), lists the permissions and next steps.
+- PHPStan level 5 (+ baseline) via `composer analyse`, README headings lint and money lint in CI; CI runs PHP
+  8.3/8.4 x Laravel 12/13; `.github/dependabot.yml`, `.github/CODEOWNERS`, `UPGRADE.md`.
+
 ## [2.4.0] - 2026-12-26
 
 ### Added
