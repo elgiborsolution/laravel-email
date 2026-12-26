@@ -17,7 +17,7 @@ class WebhookSignatureTest extends TestCase
         // SendGrid shows the key as base64 DER (PEM body without the armour).
         $pem = openssl_pkey_get_details($this->key)['key'];
         $body = preg_replace('/-----[A-Z ]+-----|\s/', '', $pem);
-        config(['laravel_email.webhook.sendgrid_public_key' => $body]);
+        config(['esolution_email.webhook.sendgrid_public_key' => $body]);
     }
 
     private function payload(): string
@@ -72,7 +72,7 @@ class WebhookSignatureTest extends TestCase
 
     public function test_missing_public_key_fails_closed(): void
     {
-        config(['laravel_email.webhook.sendgrid_public_key' => null]);
+        config(['esolution_email.webhook.sendgrid_public_key' => null]);
         $body = $this->payload();
         $this->send($body, $this->signed($body))->assertUnauthorized();
     }

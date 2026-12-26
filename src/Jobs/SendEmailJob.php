@@ -90,7 +90,7 @@ class SendEmailJob implements ShouldQueue
         );
 
         $headers = $broadcast->headers ?? [];
-        if (config('laravel_email.list_unsubscribe')) {
+        if (config('esolution_email.list_unsubscribe')) {
             $headers['List-Unsubscribe'] = '<'.$unsubscribeUrl.'>';
             $headers['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
         }

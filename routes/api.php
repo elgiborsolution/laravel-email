@@ -3,8 +3,8 @@
 use Illuminate\Support\Facades\Route;
 use ESolution\LaravelEmail\Http\Controllers\{TemplateController,BroadcastController,WebhookController,TrackingController,SuppressionController};
 
-$cfg = config('laravel_email.routes');
-$can = fn (string $key) => 'can:'.config("laravel_email.permissions.$key");
+$cfg = config('esolution_email.routes');
+$can = fn (string $key) => 'can:'.config("esolution_email.permissions.$key");
 $throttle = 'throttle:'.$cfg['send_throttle'];
 
 Route::prefix($cfg['prefix'])->middleware($cfg['middleware'])->group(function () use ($can, $throttle) {

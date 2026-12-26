@@ -7,7 +7,7 @@ open tracking, one-click unsubscribe and a global suppression list.
 
 ```bash
 composer require elgibor-solution/laravel-email
-php artisan vendor:publish --tag=laravel-email-config       # optional; writes config/laravel_email.php
+php artisan vendor:publish --tag=laravel-email-config       # optional; writes config/esolution_email.php
 php artisan migrate                                          # migrations are auto-loaded
 php artisan queue:work                                       # sends run as queued jobs
 ```
@@ -54,7 +54,8 @@ pixel/unsubscribe `routes.public_middleware` (`['api', 'throttle:120,1']`).
 
 ## Config
 
-`config/laravel_email.php` (config key `laravel_email`):
+`config/esolution_email.php` (config key `esolution_email`). Deprecated until 3.0: an app's published
+`config/laravel_email.php` (old key) is merged on top at boot (lists replace); code reads only `esolution_email`.
 
 | Key | Meaning |
 |---|---|
@@ -70,7 +71,7 @@ pixel/unsubscribe `routes.public_middleware` (`['api', 'throttle:120,1']`).
 
 ## Permissions
 
-From `config('laravel_email.permissions')`: `Email.Templates.View`, `Email.Templates.Create`, `Email.Broadcasts.Create`,
+From `config('esolution_email.permissions')`: `Email.Templates.View`, `Email.Templates.Create`, `Email.Broadcasts.Create`,
 `Email.Broadcasts.Edit`, `Email.Broadcasts.Send`, `Email.Suppressions.View`, `Email.Suppressions.Create`,
 `Email.Suppressions.Delete`. Routes check them as `can:<value>`.
 
@@ -82,20 +83,21 @@ No Laravel events are fired. Delivery state lives in `le_broadcast_recipients` (
 SendGrid webhook: ECDSA P-256/SHA-256 signature over `timestamp . raw body` (headers
 `X-Twilio-Email-Event-Webhook-Signature` / `-Timestamp`) and timestamp within `webhook.tolerance`, checked before
 anything is stored; no key = reject all. Events are idempotent on `sg_event_id` (insert-or-ignore). Recipients are
-matched by `recipient_token` custom arg (aliases included), else `recipient_id`. `bounce`/`dropped` → suppression
+matched by `recipient_token` custom arg (aliases included), else `recipient_id`. A `recipient_id`/`broadcast_id`
+with no matching row is stored as `null` (no FK error, still `200`). `bounce`/`dropped` → suppression
 `bounce` + `bounced_at`; `spamreport` → `spam` + `unsubscribed_at`; `unsubscribe` → `unsubscribe` + `unsubscribed_at`.
 
 ## Testing in apps
 
 No fake driver. `Queue::fake()` and assert `SendEmailJob` pushed, or bind a `MailManager` subclass whose `driver()`
 returns a stub `MailDriver` (pattern in `tests/Feature/BroadcastDeliveryTest.php`). Webhook tests can set
-`laravel_email.webhook.verify` to `false` or sign with a generated P-256 key (`tests/Feature/WebhookSignatureTest.php`).
+`esolution_email.webhook.verify` to `false` or sign with a generated P-256 key (`tests/Feature/WebhookSignatureTest.php`).
 
 ## Invariants (do not break)
 
 - A recipient is sent at most once per broadcast: unique `(broadcast_id, email)`, insert-or-ignore, atomic claim
   `queued` → `sending` in the job, atomic `draft` → `queued` on start.
-- Webhook signature + timestamp verified before any write; events de-duplicated by `sg_event_id`.
+- Webhook signature + timestamp verified before any write; events de-duplicated by `sg_event_id`; dangling ids never 500.
 - `GET /u/{token}` never unsubscribes (prefetch-safe); only `POST` does.
 - Header-bound fields (subject, from, recipient name/email, custom header values) reject CR/LF; reserved header names blocked.
 - Recipient values are HTML-escaped in HTML bodies; template HTML is trusted input.
@@ -113,4 +115,4 @@ returns a stub `MailDriver` (pattern in `tests/Feature/BroadcastDeliveryTest.php
 
 ### Planned (next major)
 
-- Rename config file/key `laravel_email` to match the publish-tag prefix (`laravel-email`).
+- Remove the legacy `laravel_email` config key fallback (renamed to `esolution_email` in 2.2).
