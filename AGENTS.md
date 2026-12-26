@@ -13,7 +13,7 @@ php artisan queue:work                                       # sends run as queu
 ```
 
 - Provider `ESolution\LaravelEmail\LaravelEmailServiceProvider` is auto-discovered; it loads migrations, and routes unless `routes.enabled` is false.
-- Requires `elgibor-solution/laravel-support` ^1.0 (`PackageRoutes`, `ApiResponse`, `LegacyConfig`, `InstallsPackage`).
+- Requires `elgibor-solution/laravel-support` ^1.1 (`PackageRoutes`, `ApiResponse`, `LegacyConfig`, `InstallsPackage`).
 - Publish tags: `laravel-email-config`, `laravel-email-migrations` (optional copies; migrations are auto-loaded).
 - Env: `SENDGRID_API_KEY`, `SENDGRID_WEBHOOK_PUBLIC_KEY` (webhook rejects all without it), `MAIL_FROM_ADDRESS`,
   `MAIL_FROM_NAME`; optional `LAREMAIL_STRATEGY`, `LAREMAIL_DEFAULT`, `LAREMAIL_RPM`, `LAREMAIL_SEND_THROTTLE`,

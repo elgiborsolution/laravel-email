@@ -56,6 +56,27 @@ class UpgradeTest extends TestCase
         $this->assertSame(1000, config('esolution_email.max_recipients_per_request'));
     }
 
+    public function test_old_config_only_warns_while_its_own_install_command_runs(): void
+    {
+        // Declared in register() via LegacyConfig::installCommand(): any other install command still throws.
+        Log::spy();
+        foreach ([['laravel_email' => ['max_recipients_per_request' => 5]], ['esolution_email.routes' => ['enabled' => true]]] as $old) {
+            config($old);
+            foreach (['whatsapp:install', 'gosend:install', 'migrate'] as $command) {
+                try {
+                    $this->bootProviderAgain(console: true, command: $command);
+                    $this->fail("expected LegacyConfigException in {$command}");
+                } catch (LegacyConfigException) {
+                }
+            }
+
+            $this->bootProviderAgain(console: true, command: 'laravel-email:install');
+            config(['laravel_email' => null, 'esolution_email.routes' => ['enabled' => true, 'prefix' => 'laravel-email']]);
+        }
+        // laravel_email: one warning; routes block without prefix: one per route group. Only in laravel-email:install.
+        Log::shouldHaveReceived('warning')->atLeast()->twice();
+    }
+
     public function test_without_laravel_email_config_nothing_is_reported(): void
     {
         Log::spy();

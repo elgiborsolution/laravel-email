@@ -11,6 +11,9 @@ class LaravelEmailServiceProvider extends ServiceProvider
     public function register()
     {
         $this->mergeConfigFrom(__DIR__.'/../config/esolution_email.php', 'esolution_email');
+        // Old config only warns while laravel-email:install runs: the removed laravel_email file and the routes block.
+        LegacyConfig::installCommand('laravel_email', 'laravel-email:install');
+        LegacyConfig::installCommand('esolution_email', 'laravel-email:install');
 
         $this->app->singleton(MailManager::class, function($app){
             return new MailManager(config('esolution_email'));

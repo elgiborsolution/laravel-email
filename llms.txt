@@ -3,7 +3,7 @@
 > Laravel package for broadcast email over SendGrid: templates with placeholders, draft broadcasts with recipients, queued per-recipient sends that deliver at most once, a signed (ECDSA) SendGrid event webhook, open-tracking pixel, RFC 8058 one-click unsubscribe and a global suppression list. Admin HTTP API under `/laravel-email` guarded by `auth:api` and `Email.*` permissions.
 
 - Config key `esolution_email` (`config/esolution_email.php`; the old `laravel_email` key fails loudly since 3.0); `php artisan laravel-email:install`; publish tags `laravel-email-config`, `laravel-email-migrations` (migrations auto-loaded).
-- Requires `elgibor-solution/laravel-support` ^1.0. Optional response envelope (`ELGIBOR_RESPONSE_ENVELOPE=true`) on the admin API; off = 2.x bodies.
+- Requires `elgibor-solution/laravel-support` ^1.1. Optional response envelope (`ELGIBOR_RESPONSE_ENVELOPE=true`) on the admin API; off = 2.x bodies.
 - Permissions: `Email.Templates.View|Create`, `Email.Broadcasts.Create|Edit|Send`, `Email.Suppressions.View|Create|Delete`.
 - No Laravel events; state is in `le_broadcast_recipients` and `le_email_events`.
 

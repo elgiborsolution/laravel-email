@@ -8,7 +8,7 @@ composer require elgibor-solution/laravel-email
 php artisan laravel-email:install     # publishes config/esolution_email.php (keeps an edited file; --force overwrites)
 php artisan migrate
 ```
-Requires PHP 8.3+, Laravel 12 or 13 and `elgibor-solution/laravel-support` ^1.0 (installed automatically).
+Requires PHP 8.3+, Laravel 12 or 13 and `elgibor-solution/laravel-support` ^1.1 (installed automatically).
 Tambahkan ENV:
 ```env
 SENDGRID_API_KEY=SG_xxx

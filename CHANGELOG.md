@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ### Breaking
 See [UPGRADE.md](UPGRADE.md#from-2x-to-30).
-- Requires `elgibor-solution/laravel-support` ^1.0 and PHP ^8.3 (Laravel 12 or 13, unchanged).
+- Requires `elgibor-solution/laravel-support` ^1.1 and PHP ^8.3 (Laravel 12 or 13, unchanged).
 - Removed the `laravel_email` config shim: a published `config/laravel_email.php` is no longer merged; it now throws
   `LegacyConfigException` (HTTP, queue workers, `route:cache`, `config:cache`, package commands) until its values are
   moved to `config/esolution_email.php` and the file is deleted. Maintenance commands (`package:discover`,
