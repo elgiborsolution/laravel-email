@@ -22,7 +22,7 @@ See [UPGRADE.md](UPGRADE.md#from-2x-to-30).
   responses are byte-identical to 2.4.0 (golden tests in `tests/Fixtures/legacy`).
 - `php artisan laravel-email:install {--force}`: publishes `laravel-email-config` (keeps edited files unless
   `--force`), lists the permissions and next steps.
-- PHPStan level 5 (+ baseline) via `composer analyse`, README headings lint and money lint in CI; CI runs PHP
+- PHPStan level 5 (+ baseline) via `composer analyse` and README headings lint in CI; CI runs PHP
   8.3/8.4 x Laravel 12/13; `.github/dependabot.yml`, `.github/CODEOWNERS`, `UPGRADE.md`.
 
 ## [2.4.0] - 2026-12-26

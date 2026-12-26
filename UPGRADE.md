@@ -7,8 +7,8 @@ Requires elgibor-solution/laravel-support ^1.0 (pulled in by composer), PHP ^8.3
 ### Config
 
 The `laravel_email` fallback is removed. A published `config/laravel_email.php` (pre-2.2 name) is no longer merged
-into `esolution_email`; it throws `LegacyConfigException` on HTTP requests, in queue workers, `route:cache`,
-`config:cache` and the package commands until it is gone. Maintenance commands (`package:discover`,
+into `esolution_email`; it throws `LegacyConfigException` on HTTP requests, in queue workers and in every other
+artisan command (`route:cache`, `config:cache`, `migrate`, the package commands, ...) until it is gone. Maintenance commands (`package:discover`,
 `vendor:publish`, `config:clear`, `cache:clear`, `optimize:clear`, `route:clear`, `about`, `list`, `help`,
 `laravel-email:install`) only warn, so you can fix the app.
 
