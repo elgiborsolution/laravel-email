@@ -1,13 +1,15 @@
 <?php
 
+use ElgiborSolution\Support\Http\PackageRoutes;
 use Illuminate\Support\Facades\Route;
 use ESolution\LaravelEmail\Http\Controllers\{TemplateController,BroadcastController,WebhookController,TrackingController,SuppressionController};
 
-$cfg = config('esolution_email.routes');
+// config('esolution_email.routes'): enabled, prefix, middleware (admin API), webhook_middleware (SendGrid),
+// public_middleware (open pixel + unsubscribe links), send_throttle.
 $can = fn (string $key) => 'can:'.config("esolution_email.permissions.$key");
-$throttle = 'throttle:'.$cfg['send_throttle'];
+$throttle = 'throttle:'.config('esolution_email.routes.send_throttle', '10,1');
 
-Route::prefix($cfg['prefix'])->middleware($cfg['middleware'])->group(function () use ($can, $throttle) {
+PackageRoutes::api('esolution_email', function () use ($can, $throttle) {
     // templates
     Route::post('/templates', [TemplateController::class, 'store'])->middleware($can('templates_create'));
     Route::get('/templates', [TemplateController::class, 'index'])->middleware($can('templates_view'));
@@ -26,13 +28,15 @@ Route::prefix($cfg['prefix'])->middleware($cfg['middleware'])->group(function ()
         ->whereNumber('suppression')->middleware($can('suppressions_delete'));
 });
 
-Route::prefix($cfg['prefix'])->middleware($cfg['webhook_middleware'])->group(function () {
+// SendGrid event webhook: provider format, signature verified in the controller.
+PackageRoutes::webhooks('esolution_email', function () {
     Route::post('/webhook/sendgrid', [WebhookController::class, 'sendgrid'])->name('laravel_email.webhook.sendgrid');
 });
 
-Route::prefix($cfg['prefix'])->middleware($cfg['public_middleware'])->group(function () {
+// Open pixel (GIF) and unsubscribe pages (HTML/text): reached from email clients, never enveloped.
+PackageRoutes::webhooks('esolution_email', function () {
     Route::get('/t/{token}', [TrackingController::class, 'pixel'])->name('laravel_email.track');
     // GET shows a confirm page; POST unsubscribes (confirm form and RFC 8058 one-click List-Unsubscribe-Post).
     Route::get('/u/{token}', [TrackingController::class, 'confirmUnsubscribe'])->name('laravel_email.unsubscribe.confirm');
     Route::post('/u/{token}', [TrackingController::class, 'unsubscribe'])->name('laravel_email.unsubscribe');
-});
+}, ['middleware' => config('esolution_email.routes.public_middleware', ['api', 'throttle:120,1'])]);

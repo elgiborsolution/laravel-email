@@ -1,0 +1,127 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$broadcast_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Console/RequeueStuckRecipients.php
+
+		-
+			message: '#^Parameter \#1 \$mail_settings of method SendGrid\\Mail\\Mail\:\:setMailSettings\(\) expects SendGrid\\Mail\\MailSettings, array\<string, array\<string, true\>\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Drivers/SendGridDriver.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/Http/Controllers/WebhookController.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\Broadcast\:\:\$provider_key\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\Broadcast\:\:\$template_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 4
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$error\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$provider_message_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$sent_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$token\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\EmailTemplate\|Illuminate\\Database\\Eloquent\\Collection\<int, ESolution\\LaravelEmail\\Models\\EmailTemplate\>\:\:\$from_email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\EmailTemplate\|Illuminate\\Database\\Eloquent\\Collection\<int, ESolution\\LaravelEmail\\Models\\EmailTemplate\>\:\:\$from_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\EmailTemplate\|Illuminate\\Database\\Eloquent\\Collection\<int, ESolution\\LaravelEmail\\Models\\EmailTemplate\>\:\:\$subject\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/SendEmailJob.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: src/Testing/SendGridFake.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$broadcast_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Testing/SendGridWebhook.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$email\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Testing/SendGridWebhook.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$provider_message_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Testing/SendGridWebhook.php
+
+		-
+			message: '#^Access to an undefined property ESolution\\LaravelEmail\\Models\\BroadcastRecipient\:\:\$token\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Testing/SendGridWebhook.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 2
+			path: src/Testing/SendGridWebhook.php

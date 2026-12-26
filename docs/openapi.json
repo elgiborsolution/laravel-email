@@ -264,7 +264,7 @@
     "info": {
         "description": "Laravel package for multi-provider broadcast email with SendGrid, templates, events tracking, suppression list, and anti-spam optimizations.",
         "title": "elgibor-solution/laravel-email",
-        "version": "2.x"
+        "version": "3.x"
     },
     "openapi": "3.1.2",
     "paths": {
@@ -328,6 +328,38 @@
                             }
                         },
                         "description": "`Broadcast`"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Broadcast"
+                                        },
+                                        "errors": {
+                                            "type": "null"
+                                        },
+                                        "message": {
+                                            "const": "Created",
+                                            "type": "string"
+                                        },
+                                        "status": {
+                                            "const": 201,
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "status",
+                                        "message",
+                                        "data",
+                                        "errors"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": ""
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -405,16 +437,54 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "added": {
-                                            "minimum": 0,
-                                            "type": "integer"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "properties": {
+                                                        "added": {
+                                                            "minimum": 0,
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "added"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
+                                        },
+                                        {
+                                            "properties": {
+                                                "added": {
+                                                    "minimum": 0,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "added"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "added"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -479,15 +549,52 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "queued": {
-                                            "type": "integer"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "properties": {
+                                                        "queued": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "queued"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
+                                        },
+                                        {
+                                            "properties": {
+                                                "queued": {
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "queued"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "queued"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -506,16 +613,45 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "message": {
-                                            "const": "Broadcast already started.",
-                                            "type": "string"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "type": "null"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "Broadcast already started.",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 409,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
+                                        },
+                                        {
+                                            "properties": {
+                                                "message": {
+                                                    "const": "Broadcast already started.",
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "message"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "message"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -566,120 +702,176 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "current_page": {
-                                            "minimum": 1,
-                                            "type": "integer"
-                                        },
-                                        "data": {
-                                            "items": {
-                                                "$ref": "#/components/schemas/Suppression"
-                                            },
-                                            "type": "array"
-                                        },
-                                        "first_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "from": {
-                                            "minimum": 1,
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ]
-                                        },
-                                        "last_page": {
-                                            "minimum": 1,
-                                            "type": "integer"
-                                        },
-                                        "last_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "links": {
-                                            "description": "Generated paginator links.",
-                                            "items": {
-                                                "properties": {
-                                                    "active": {
-                                                        "type": "boolean"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Suppression"
                                                     },
-                                                    "label": {
-                                                        "type": "string"
-                                                    },
-                                                    "url": {
-                                                        "type": [
-                                                            "string",
-                                                            "null"
-                                                        ]
-                                                    }
+                                                    "type": "array"
                                                 },
-                                                "required": [
-                                                    "url",
-                                                    "label",
-                                                    "active"
-                                                ],
-                                                "type": "object"
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "meta": {
+                                                    "properties": {
+                                                        "current_page": {
+                                                            "type": "integer"
+                                                        },
+                                                        "last_page": {
+                                                            "type": "integer"
+                                                        },
+                                                        "per_page": {
+                                                            "type": "integer"
+                                                        },
+                                                        "total": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "current_page",
+                                                        "per_page",
+                                                        "total",
+                                                        "last_page"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
                                             },
-                                            "type": "array"
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors",
+                                                "meta"
+                                            ],
+                                            "type": "object"
                                         },
-                                        "next_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "path": {
-                                            "description": "Base path for paginator generated URLs.",
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "per_page": {
-                                            "description": "Number of items shown per page.",
-                                            "minimum": 0,
-                                            "type": "integer"
-                                        },
-                                        "prev_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "to": {
-                                            "description": "Number of the last item in the slice.",
-                                            "minimum": 1,
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ]
-                                        },
-                                        "total": {
-                                            "description": "Total number of items being paginated.",
-                                            "minimum": 0,
-                                            "type": "integer"
+                                        {
+                                            "properties": {
+                                                "current_page": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                },
+                                                "data": {
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/Suppression"
+                                                    },
+                                                    "type": "array"
+                                                },
+                                                "first_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "from": {
+                                                    "minimum": 1,
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                },
+                                                "last_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "links": {
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "properties": {
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ],
+                                                        "type": "object"
+                                                    },
+                                                    "type": "array"
+                                                },
+                                                "next_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "path": {
+                                                    "description": "Base path for paginator generated URLs.",
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "per_page": {
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0,
+                                                    "type": "integer"
+                                                },
+                                                "prev_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1,
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "data",
+                                                "first_page_url",
+                                                "from",
+                                                "last_page_url",
+                                                "last_page",
+                                                "links",
+                                                "next_page_url",
+                                                "path",
+                                                "per_page",
+                                                "prev_page_url",
+                                                "to",
+                                                "total"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "current_page",
-                                        "data",
-                                        "first_page_url",
-                                        "from",
-                                        "last_page_url",
-                                        "last_page",
-                                        "links",
-                                        "next_page_url",
-                                        "path",
-                                        "per_page",
-                                        "prev_page_url",
-                                        "to",
-                                        "total"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -738,11 +930,72 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/Suppression"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "$ref": "#/components/schemas/Suppression"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
+                                        },
+                                        {
+                                            "$ref": "#/components/schemas/Suppression"
+                                        }
+                                    ]
                                 }
                             }
                         },
                         "description": "`Suppression`"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Suppression"
+                                        },
+                                        "errors": {
+                                            "type": "null"
+                                        },
+                                        "message": {
+                                            "const": "Created",
+                                            "type": "string"
+                                        },
+                                        "status": {
+                                            "const": 201,
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "status",
+                                        "message",
+                                        "data",
+                                        "errors"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": ""
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -781,15 +1034,52 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "deleted": {
-                                            "type": "boolean"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "properties": {
+                                                        "deleted": {
+                                                            "type": "boolean"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "deleted"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors"
+                                            ],
+                                            "type": "object"
+                                        },
+                                        {
+                                            "properties": {
+                                                "deleted": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "deleted"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "deleted"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -879,120 +1169,176 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "properties": {
-                                        "current_page": {
-                                            "minimum": 1,
-                                            "type": "integer"
-                                        },
-                                        "data": {
-                                            "items": {
-                                                "$ref": "#/components/schemas/EmailTemplate"
-                                            },
-                                            "type": "array"
-                                        },
-                                        "first_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "from": {
-                                            "minimum": 1,
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ]
-                                        },
-                                        "last_page": {
-                                            "minimum": 1,
-                                            "type": "integer"
-                                        },
-                                        "last_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "links": {
-                                            "description": "Generated paginator links.",
-                                            "items": {
-                                                "properties": {
-                                                    "active": {
-                                                        "type": "boolean"
+                                    "anyOf": [
+                                        {
+                                            "properties": {
+                                                "data": {
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/EmailTemplate"
                                                     },
-                                                    "label": {
-                                                        "type": "string"
-                                                    },
-                                                    "url": {
-                                                        "type": [
-                                                            "string",
-                                                            "null"
-                                                        ]
-                                                    }
+                                                    "type": "array"
                                                 },
-                                                "required": [
-                                                    "url",
-                                                    "label",
-                                                    "active"
-                                                ],
-                                                "type": "object"
+                                                "errors": {
+                                                    "type": "null"
+                                                },
+                                                "message": {
+                                                    "const": "OK",
+                                                    "type": "string"
+                                                },
+                                                "meta": {
+                                                    "properties": {
+                                                        "current_page": {
+                                                            "type": "integer"
+                                                        },
+                                                        "last_page": {
+                                                            "type": "integer"
+                                                        },
+                                                        "per_page": {
+                                                            "type": "integer"
+                                                        },
+                                                        "total": {
+                                                            "type": "integer"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "current_page",
+                                                        "per_page",
+                                                        "total",
+                                                        "last_page"
+                                                    ],
+                                                    "type": "object"
+                                                },
+                                                "status": {
+                                                    "const": 200,
+                                                    "type": "integer"
+                                                }
                                             },
-                                            "type": "array"
+                                            "required": [
+                                                "status",
+                                                "message",
+                                                "data",
+                                                "errors",
+                                                "meta"
+                                            ],
+                                            "type": "object"
                                         },
-                                        "next_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "path": {
-                                            "description": "Base path for paginator generated URLs.",
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "per_page": {
-                                            "description": "Number of items shown per page.",
-                                            "minimum": 0,
-                                            "type": "integer"
-                                        },
-                                        "prev_page_url": {
-                                            "type": [
-                                                "string",
-                                                "null"
-                                            ]
-                                        },
-                                        "to": {
-                                            "description": "Number of the last item in the slice.",
-                                            "minimum": 1,
-                                            "type": [
-                                                "integer",
-                                                "null"
-                                            ]
-                                        },
-                                        "total": {
-                                            "description": "Total number of items being paginated.",
-                                            "minimum": 0,
-                                            "type": "integer"
+                                        {
+                                            "properties": {
+                                                "current_page": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                },
+                                                "data": {
+                                                    "items": {
+                                                        "$ref": "#/components/schemas/EmailTemplate"
+                                                    },
+                                                    "type": "array"
+                                                },
+                                                "first_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "from": {
+                                                    "minimum": 1,
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last_page": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                },
+                                                "last_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "links": {
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "properties": {
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ],
+                                                        "type": "object"
+                                                    },
+                                                    "type": "array"
+                                                },
+                                                "next_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "path": {
+                                                    "description": "Base path for paginator generated URLs.",
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "per_page": {
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0,
+                                                    "type": "integer"
+                                                },
+                                                "prev_page_url": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "to": {
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1,
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "total": {
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0,
+                                                    "type": "integer"
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "data",
+                                                "first_page_url",
+                                                "from",
+                                                "last_page_url",
+                                                "last_page",
+                                                "links",
+                                                "next_page_url",
+                                                "path",
+                                                "per_page",
+                                                "prev_page_url",
+                                                "to",
+                                                "total"
+                                            ],
+                                            "type": "object"
                                         }
-                                    },
-                                    "required": [
-                                        "current_page",
-                                        "data",
-                                        "first_page_url",
-                                        "from",
-                                        "last_page_url",
-                                        "last_page",
-                                        "links",
-                                        "next_page_url",
-                                        "path",
-                                        "per_page",
-                                        "prev_page_url",
-                                        "to",
-                                        "total"
-                                    ],
-                                    "type": "object"
+                                    ]
                                 }
                             }
                         },
@@ -1072,6 +1418,38 @@
                             }
                         },
                         "description": "`EmailTemplate`"
+                    },
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/EmailTemplate"
+                                        },
+                                        "errors": {
+                                            "type": "null"
+                                        },
+                                        "message": {
+                                            "const": "Created",
+                                            "type": "string"
+                                        },
+                                        "status": {
+                                            "const": 201,
+                                            "type": "integer"
+                                        }
+                                    },
+                                    "required": [
+                                        "status",
+                                        "message",
+                                        "data",
+                                        "errors"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": ""
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"

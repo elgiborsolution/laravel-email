@@ -3,6 +3,7 @@
 namespace ESolution\LaravelEmail\Http\Controllers;
 
 use Illuminate\Http\Request;
+use ElgiborSolution\Support\Http\ApiResponse;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,9 @@ class BroadcastController extends Controller
             }
         }
         $data['status'] = 'draft';
-        return Broadcast::create($data);
+        $broadcast = Broadcast::create($data);
+
+        return ApiResponse::enabled() ? ApiResponse::created($broadcast) : $broadcast;
     }
 
     /** Add recipients to a broadcast; addresses already on it are ignored. Returns the number added. */
@@ -55,7 +58,7 @@ class BroadcastController extends Controller
         }
         // Unique (broadcast_id, email): an address already on the broadcast is ignored, never added twice.
         $added = DB::table('le_broadcast_recipients')->insertOrIgnore($rows);
-        return response()->json(['added' => $added]);
+        return ApiResponse::enabled() ? ApiResponse::success(['added' => $added]) : response()->json(['added' => $added]);
     }
 
     /** Queue a draft broadcast for sending (rate-limited per `rate_limit_per_minute`); 409 if already started. */
@@ -67,7 +70,9 @@ class BroadcastController extends Controller
         // Atomic draft -> queued transition: a repeated or concurrent start must not queue everyone twice.
         $claimed = Broadcast::whereKey($broadcast->id)->where('status', 'draft')->update(['status' => 'queued']);
         if (!$claimed) {
-            return response()->json(['message' => 'Broadcast already started.'], 409);
+            return ApiResponse::enabled()
+                ? ApiResponse::error('Broadcast already started.', 409)
+                : response()->json(['message' => 'Broadcast already started.'], 409);
         }
 
         $i = 0;
@@ -76,7 +81,7 @@ class BroadcastController extends Controller
             $i++;
         }
         $broadcast->update(['status' => 'sending']);
-        return response()->json(['queued' => $i]);
+        return ApiResponse::enabled() ? ApiResponse::success(['queued' => $i]) : response()->json(['queued' => $i]);
     }
 
     /** Custom headers must not override addressing, content or headers the package sets itself. */

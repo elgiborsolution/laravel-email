@@ -2,11 +2,13 @@
 
 namespace ESolution\LaravelEmail\Tests\Feature;
 
+use ElgiborSolution\Support\Http\PackageRoutes;
 use ESolution\LaravelEmail\Models\Broadcast;
 use ESolution\LaravelEmail\Models\EmailTemplate;
 use ESolution\LaravelEmail\Models\Suppression;
 use ESolution\LaravelEmail\Tests\TestCase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class HeadersAndUnsubscribeTest extends TestCase
@@ -69,5 +71,41 @@ class HeadersAndUnsubscribeTest extends TestCase
         $this->post("/laravel-email/u/$token", ['List-Unsubscribe' => 'One-Click'])->assertOk();
 
         $this->assertSame('unsubscribe', Suppression::where('email', 'a@example.com')->value('reason'));
+    }
+
+    /** Pixel and unsubscribe pages are public webhooks() routes: never enveloped (GIF / HTML / text in both modes). */
+    public function test_pixel_and_unsubscribe_stay_unenveloped_with_the_envelope_on(): void
+    {
+        $token = $this->recipientToken();
+        $calls = [
+            'pixel' => fn () => $this->get("/laravel-email/t/$token"),
+            'pixel_unknown_token' => fn () => $this->get('/laravel-email/t/nope'),
+            'confirm' => fn () => $this->get("/laravel-email/u/$token"),
+            'unsubscribe' => fn () => $this->post("/laravel-email/u/$token", ['List-Unsubscribe' => 'One-Click']),
+        ];
+        $capture = function () use ($calls): array {
+            return array_map(function ($call) {
+                $r = $call();
+
+                return [$r->getStatusCode(), $r->headers->get('Content-Type'), $r->getContent()];
+            }, $calls);
+        };
+
+        $off = $capture();
+        config(['elgibor.responses.envelope' => true]);
+        $on = $capture();
+
+        $this->assertSame($off, $on);
+        $this->assertSame([200, 'image/gif'], array_slice($on['pixel'], 0, 2));
+        $this->assertStringStartsWith('GIF89a', $on['pixel'][2]);
+        $this->assertStringContainsString('method="post"', $on['confirm'][2]);
+        $this->assertSame('You have been unsubscribed.', $on['unsubscribe'][2]);
+
+        // Not marked as package API routes, so laravel-support never renders their errors (e.g. 429) as the envelope.
+        foreach (['laravel_email.track', 'laravel_email.unsubscribe.confirm', 'laravel_email.unsubscribe'] as $name) {
+            $this->assertNull(Route::getRoutes()->getByName($name)->getAction(PackageRoutes::ACTION), $name);
+        }
+        $admin = collect(Route::getRoutes()->getRoutes())->first(fn ($r) => $r->uri() === 'laravel-email/templates');
+        $this->assertSame('esolution_email', $admin->getAction(PackageRoutes::ACTION), 'control: admin routes are marked');
     }
 }
