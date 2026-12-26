@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.1] - 2026-12-26
+
+### Added
+- `AGENTS.md`, `CLAUDE.md` and `llms.txt` describing the package for developers and AI agents.
+- README: quick start for the HTTP API, configuration and table reference, SendGrid webhook setup, testing in apps.
+
+### Fixed
+- README "Ekstensi Driver" said a custom driver only needs a `providers` entry; `MailManager` resolves only
+  `sendgrid`, so a custom driver also needs a `MailManager` subclass overriding `resolve()`. Docs only.
+
 ## [2.1.0] - 2026-12-26
 
 ### Fixed
