@@ -84,7 +84,7 @@ Apps without laravel-authentication must define Gates with these names.
   request can lead to a retry delivering twice; set `$tries` lower in a subclass if that matters more than loss.
 - **Lost jobs**: `php artisan laravel-email:requeue-stuck --minutes=60` re-dispatches recipients of running
   broadcasts still `queued` after N minutes (safe with pending jobs thanks to the claim). Rows stuck in `sending`
-  are left alone because they may already be delivered.
+  longer than N minutes are listed but not re-sent (they may already be delivered); resolve them manually.
 - **HTML escaping**: `{{name}}`, `{{email}}`, `{{unsubscribe_url}}` are HTML-escaped in the HTML body (plain-text
   body stays raw). Template HTML itself is trusted: only give `Email.Templates.Create` to trusted users.
 - **Custom headers** on broadcasts: names must match `^[A-Za-z0-9-]+$`; addressing/content headers (`From`, `To`, `Cc`,
@@ -98,7 +98,8 @@ Apps without laravel-authentication must define Gates with these names.
 ## Upgrading to 2.1
 
 - Run `php artisan migrate` (re-publish migrations if you publish them). The migration collapses duplicate
-  recipients per broadcast (keeps the sent row, else the oldest; moves their events), then adds the unique
+  recipients per broadcast (keeps the sent row, else the oldest; moves their events; the merged rows' tokens
+  stay valid via `le_broadcast_recipient_token_aliases`, so unsubscribe/tracking links in sent emails keep working), then adds the unique
   index and the `status` / `error` columns. Already-sent rows get `status = sent`.
 - `POST /broadcasts/{id}/recipients` returns `added` = rows actually inserted (duplicates are ignored, not updated).
 

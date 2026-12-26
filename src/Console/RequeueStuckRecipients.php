@@ -17,7 +17,6 @@ class RequeueStuckRecipients extends Command
         $n = 0;
 
         // Safe even if the original job is still pending: the job's atomic claim sends at most once.
-        // Rows left in "sending" (worker died mid-send) are not touched: they may already be delivered.
         BroadcastRecipient::query()
             ->where('status', 'queued')
             ->where('updated_at', '<', $cutoff)
@@ -29,6 +28,13 @@ class RequeueStuckRecipients extends Command
             });
 
         $this->info("Requeued $n recipient(s).");
+
+        // Report only, never re-send: a worker may have died after the provider accepted the message.
+        $sending = BroadcastRecipient::where('status', 'sending')->where('updated_at', '<', $cutoff)->orderBy('id');
+        if ($count = $sending->count()) {
+            $this->warn("$count recipient(s) stuck in \"sending\" (possibly delivered, not requeued). Check and set status manually:");
+            $this->table(['id', 'broadcast_id', 'updated_at'], $sending->limit(50)->get(['id', 'broadcast_id', 'updated_at'])->toArray());
+        }
 
         return self::SUCCESS;
     }

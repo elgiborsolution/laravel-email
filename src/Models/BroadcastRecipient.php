@@ -11,4 +11,16 @@ class BroadcastRecipient extends Model
     protected $casts = [
         'sent_at'=>'datetime','opened_at'=>'datetime','unsubscribed_at'=>'datetime','bounced_at'=>'datetime'
     ];
+
+    /** Recipient id for an email token, including tokens of duplicate rows merged by the 2.1 migration. */
+    public static function idForToken(?string $token): ?int
+    {
+        if (!is_string($token) || $token === '') {
+            return null;
+        }
+        $id = static::where('token', $token)->value('id')
+            ?? \Illuminate\Support\Facades\DB::table('le_broadcast_recipient_token_aliases')->where('token', $token)->value('recipient_id');
+
+        return $id ? (int) $id : null;
+    }
 }

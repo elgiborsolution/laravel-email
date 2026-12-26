@@ -2,6 +2,7 @@
 
 namespace ESolution\LaravelEmail\Http\Controllers;
 
+use ESolution\LaravelEmail\Models\BroadcastRecipient;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
@@ -10,7 +11,7 @@ class TrackingController extends Controller
 {
     public function pixel($token)
     {
-        $id = DB::table('le_broadcast_recipients')->where('token', $token)->value('id');
+        $id = BroadcastRecipient::idForToken($token);
         if ($id) {
             DB::table('le_broadcast_recipients')->where('id', $id)->whereNull('opened_at')->update(['opened_at' => now()]);
         }
@@ -34,7 +35,7 @@ class TrackingController extends Controller
 
     public function unsubscribe($token)
     {
-        $row = DB::table('le_broadcast_recipients')->select('id','email')->where('token',$token)->first();
+        $row = DB::table('le_broadcast_recipients')->select('id','email')->where('id', BroadcastRecipient::idForToken($token))->first();
         if ($row) {
             DB::table('le_broadcast_recipients')->where('id',$row->id)->update(['unsubscribed_at' => now()]);
             DB::table('le_suppressions')->updateOrInsert(['email'=>strtolower($row->email)], ['reason'=>'unsubscribe','updated_at'=>now(),'created_at'=>now()]);

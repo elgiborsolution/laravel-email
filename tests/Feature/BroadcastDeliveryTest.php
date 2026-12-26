@@ -180,4 +180,64 @@ class BroadcastDeliveryTest extends TestCase
         $this->assertSame('sent', DB::table('le_broadcast_recipients')->value('status'));
         $this->assertSame($sent, DB::table('le_email_events')->value('recipient_id'));
     }
+
+    private function migration(): object
+    {
+        return require __DIR__.'/../../database/migrations/2026_12_26_000000_add_delivery_status_to_le_broadcast_recipients_table.php';
+    }
+
+    public function test_merged_duplicate_token_still_unsubscribes_and_tracks(): void
+    {
+        $migration = $this->migration();
+        $migration->down();
+        $b = $this->broadcast();
+        foreach (['keep', 'merged'] as $token) {
+            DB::table('le_broadcast_recipients')->insert([
+                'broadcast_id' => $b->id, 'email' => 'dup@example.com', 'token' => $token,
+                'sent_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $migration->up();
+        $kept = BroadcastRecipient::sole();
+        $this->assertSame('keep', $kept->token);
+
+        $this->get('/laravel-email/t/merged')->assertOk();
+        $this->post('/laravel-email/u/merged', ['List-Unsubscribe' => 'One-Click'])->assertOk();
+
+        $this->assertNotNull($kept->fresh()->unsubscribed_at);
+        $this->assertNotNull($kept->fresh()->opened_at);
+        $this->assertSame('unsubscribe', \ESolution\LaravelEmail\Models\Suppression::where('email', 'dup@example.com')->value('reason'));
+        $this->assertSame($kept->id, BroadcastRecipient::idForToken('merged'));
+    }
+
+    public function test_migration_reruns_after_partial_failure_and_twice(): void
+    {
+        $migration = $this->migration();
+        $migration->down();
+        // Simulate MySQL partial state: columns added, index creation failed.
+        \Illuminate\Support\Facades\Schema::table('le_broadcast_recipients', function ($t) {
+            $t->string('status', 20)->default('queued');
+            $t->string('error', 500)->nullable();
+        });
+
+        $migration->up();
+        $migration->up();
+
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasIndex('le_broadcast_recipients', ['broadcast_id', 'email'], 'unique'));
+        $this->assertTrue(\Illuminate\Support\Facades\Schema::hasTable('le_broadcast_recipient_token_aliases'));
+    }
+
+    public function test_requeue_command_reports_but_does_not_resend_stale_sending_rows(): void
+    {
+        Queue::fake();
+        $r = $this->recipient($this->broadcast('sending'));
+        DB::table('le_broadcast_recipients')->where('id', $r->id)->update(['status' => 'sending', 'updated_at' => now()->subHour()]);
+
+        $this->artisan('laravel-email:requeue-stuck', ['--minutes' => 30])
+            ->expectsOutputToContain('1 recipient(s) stuck in "sending"')
+            ->assertSuccessful();
+
+        Queue::assertNothingPushed();
+        $this->assertSame('sending', $r->fresh()->status);
+    }
 }
