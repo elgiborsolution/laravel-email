@@ -184,6 +184,7 @@ Apps without laravel-authentication must define Gates with these names.
   `esolution_email` at boot (nested keys override; lists such as `routes.middleware` replace the default list),
   so nothing changes for existing apps. To migrate: rename your file to `config/esolution_email.php` and change any
   `config('laravel_email...')` calls in your app to `config('esolution_email...')`. Don't keep both files: the old one wins.
+- If both `config/laravel_email.php` and `config/esolution_email.php` exist, a deprecation warning is logged once per boot.
 - Route names (`laravel_email.track`, `laravel_email.unsubscribe`, ...), the URL prefix, publish tags and env vars are unchanged.
 
 ## Upgrading to 2.1

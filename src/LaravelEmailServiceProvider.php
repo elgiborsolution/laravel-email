@@ -2,6 +2,7 @@
 
 namespace ESolution\LaravelEmail;
 
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use ESolution\LaravelEmail\Support\MailManager;
 
@@ -20,6 +21,9 @@ class LaravelEmailServiceProvider extends ServiceProvider
     {
         // Deprecated: an app config published before 2.2 (config/laravel_email.php) still wins. Removed in 3.0.
         if (is_array($old = config('laravel_email'))) {
+            if (file_exists($this->app->configPath('esolution_email.php'))) {
+                Log::warning('laravel-email: both config/laravel_email.php (deprecated) and config/esolution_email.php exist; values from laravel_email.php win. Merge them into esolution_email.php and delete laravel_email.php.');
+            }
             config(['esolution_email' => self::mergeConfig(config('esolution_email', []), $old)]);
         }
 

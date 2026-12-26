@@ -16,6 +16,7 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 ### Deprecated
 - Config key `laravel_email` / `config/laravel_email.php`: a published old file is still merged on top of
   `esolution_email` at boot (lists replace wholesale). Removed in 3.0; rename your file. See README "Upgrading to 2.2".
+  If both files are published, a warning is logged once per boot (old file's values win).
 
 ## [2.1.1] - 2026-12-26
 
