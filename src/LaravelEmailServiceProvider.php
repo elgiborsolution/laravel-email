@@ -9,17 +9,22 @@ class LaravelEmailServiceProvider extends ServiceProvider
 {
     public function register()
     {
-        $this->mergeConfigFrom(__DIR__.'/../config/laravel_email.php', 'laravel_email');
+        $this->mergeConfigFrom(__DIR__.'/../config/esolution_email.php', 'esolution_email');
 
         $this->app->singleton(MailManager::class, function($app){
-            return new MailManager(config('laravel_email'));
+            return new MailManager(config('esolution_email'));
         });
     }
 
     public function boot()
     {
+        // Deprecated: an app config published before 2.2 (config/laravel_email.php) still wins. Removed in 3.0.
+        if (is_array($old = config('laravel_email'))) {
+            config(['esolution_email' => self::mergeConfig(config('esolution_email', []), $old)]);
+        }
+
         $this->publishes([
-            __DIR__.'/../config/laravel_email.php' => config_path('laravel_email.php'),
+            __DIR__.'/../config/esolution_email.php' => config_path('esolution_email.php'),
         ], 'laravel-email-config');
 
         $this->publishes([
@@ -32,5 +37,15 @@ class LaravelEmailServiceProvider extends ServiceProvider
 
         $this->loadRoutesFrom(__DIR__.'/../routes/api.php');
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
+    }
+
+    /** Recursive replace, but lists (e.g. middleware) replace wholesale instead of being merged by index. */
+    private static function mergeConfig(array $base, array $over): array
+    {
+        foreach ($over as $k => $v) {
+            $base[$k] = is_array($v) && !array_is_list($v) && is_array($base[$k] ?? null) ? self::mergeConfig($base[$k], $v) : $v;
+        }
+
+        return $base;
     }
 }

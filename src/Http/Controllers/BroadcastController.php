@@ -34,7 +34,7 @@ class BroadcastController extends Controller
     public function addRecipients(Request $r, Broadcast $broadcast)
     {
         $payload = $r->validate([
-            'recipients' => 'required|array|max:'.(int) config('laravel_email.max_recipients_per_request', 1000),
+            'recipients' => 'required|array|max:'.(int) config('esolution_email.max_recipients_per_request', 1000),
             // email/name form the To header: no CR/LF.
             'recipients.*.email' => ['required', 'email', 'not_regex:/[\r\n]/'],
             'recipients.*.name' => ['nullable', 'string', 'not_regex:/[\r\n]/'],
@@ -58,7 +58,7 @@ class BroadcastController extends Controller
 
     public function start(Request $r, Broadcast $broadcast)
     {
-        $rpm = (int) config('laravel_email.rate_limit_per_minute', 600);
+        $rpm = (int) config('esolution_email.rate_limit_per_minute', 600);
         $delaySeconds = 60 / max(1, $rpm);
 
         // Atomic draft -> queued transition: a repeated or concurrent start must not queue everyone twice.
@@ -83,7 +83,7 @@ class BroadcastController extends Controller
             return false;
         }
         $reserved = '/^(from|to|cc|bcc|reply-to|subject|content-.*|mime-version|return-path|sender'
-            .(config('laravel_email.list_unsubscribe') ? '|list-unsubscribe|list-unsubscribe-post' : '').')$/i';
+            .(config('esolution_email.list_unsubscribe') ? '|list-unsubscribe|list-unsubscribe-post' : '').')$/i';
 
         return !preg_match($reserved, $name);
     }

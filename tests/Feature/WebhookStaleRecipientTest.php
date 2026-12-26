@@ -15,7 +15,7 @@ class WebhookStaleRecipientTest extends TestCase
         // PostgreSQL always enforces FKs; make SQLite do the same (set at connect time: PRAGMA is a no-op inside
         // RefreshDatabase's transaction).
         $app['config']->set('database.connections.testing.foreign_key_constraints', true);
-        $app['config']->set('laravel_email.webhook.verify', false);
+        $app['config']->set('esolution_email.webhook.verify', false);
     }
 
     public function test_unknown_recipient_and_broadcast_ids_are_stored_as_null(): void

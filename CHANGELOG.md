@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.2.0] - 2026-12-26
+
+### Fixed
+- SendGrid webhook returned `500` (and SendGrid retried forever) on PostgreSQL when an event carried a
+  `recipient_id` or `broadcast_id` whose row had been deleted (foreign-key violation). Such ids are now stored as
+  `null`; the event is kept and the webhook answers `200`.
+
+### Changed
+- Config key/file renamed `laravel_email` → `esolution_email` (`config/esolution_email.php`); the
+  `laravel-email-config` tag now publishes the new file. Package code reads only `esolution_email`.
+
+### Deprecated
+- Config key `laravel_email` / `config/laravel_email.php`: a published old file is still merged on top of
+  `esolution_email` at boot (lists replace wholesale). Removed in 3.0; rename your file. See README "Upgrading to 2.2".
+
 ## [2.1.1] - 2026-12-26
 
 ### Added

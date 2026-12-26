@@ -72,7 +72,7 @@ Check progress in `le_broadcast_recipients.status` (`queued`, `sending`, `sent`,
 `sent_at`, `opened_at`, `unsubscribed_at`, `bounced_at`, `provider_message_id`, `error` columns. The package
 has no read endpoint for broadcasts or recipients: query the models (`ESolution\LaravelEmail\Models\*`) directly.
 
-## Configuration (`config/laravel_email.php`)
+## Configuration (`config/esolution_email.php`, key `esolution_email`)
 
 | Key | Meaning |
 |---|---|
@@ -102,6 +102,8 @@ has no read endpoint for broadcasts or recipients: query the models (`ESolution\
 Point the SendGrid Event Webhook to `https://your-app/laravel-email/webhook/sendgrid`, enable *Signed Event
 Webhook* and copy its verification key to `SENDGRID_WEBHOOK_PUBLIC_KEY`. Each event is stored in
 `le_email_events`; events are matched to recipients through the `recipient_token` / `recipient_id` custom args.
+A `recipient_id` / `broadcast_id` that no longer exists (row deleted) is stored as `null` and the webhook still
+answers `200`, so SendGrid does not retry it.
 `bounce`, `dropped`, `spamreport` and `unsubscribe` add the address to the suppression list and set
 `bounced_at` / `unsubscribed_at` on the recipient. The package fires no Laravel events; read `le_email_events`
 or the recipient columns.
@@ -118,7 +120,7 @@ or the recipient columns.
 ## Routes & permissions (prefix `/laravel-email`)
 
 Admin routes use `routes.middleware` (default `['api', 'auth:api']`) plus a `can:` permission check.
-Permission names live in `config('laravel_email.permissions')` and can be renamed.
+Permission names live in `config('esolution_email.permissions')` and can be renamed.
 
 | Method & path | Permission | Allows |
 |---|---|---|
@@ -174,6 +176,16 @@ Apps without laravel-authentication must define Gates with these names.
 - Outbound SendGrid calls use connect/request timeouts (`providers.*.timeout`, `connect_timeout`).
   The API key is never logged or included in exception messages.
 
+## Upgrading to 2.2
+
+- The config key and file are renamed `laravel_email` → `esolution_email` (`config/esolution_email.php`).
+  `vendor:publish --tag=laravel-email-config` now writes `config/esolution_email.php`.
+- **Deprecated, still works until 3.0**: an already published `config/laravel_email.php` is merged on top of
+  `esolution_email` at boot (nested keys override; lists such as `routes.middleware` replace the default list),
+  so nothing changes for existing apps. To migrate: rename your file to `config/esolution_email.php` and change any
+  `config('laravel_email...')` calls in your app to `config('esolution_email...')`. Don't keep both files: the old one wins.
+- Route names (`laravel_email.track`, `laravel_email.unsubscribe`, ...), the URL prefix, publish tags and env vars are unchanged.
+
 ## Upgrading to 2.1
 
 - Run `php artisan migrate` (re-publish migrations if you publish them). The migration collapses duplicate
@@ -218,7 +230,7 @@ composer test
 provider, implement `ESolution\LaravelEmail\Contracts\MailDriver` (`send(array $message): array`, return
 `['provider_message_id' => ?string]`, throw on failure), extend `MailManager` overriding the protected
 `resolve(string $name): MailDriver`, bind your subclass as the `MailManager` singleton in your app's service
-provider, and add the provider under `providers` in `config/laravel_email.php`.
+provider, and add the provider under `providers` in `config/esolution_email.php`.
 
 `$message` contains `from` (`email`, `name`), `to` (list of `email`, `name`), `subject`, `html`, `text`,
 `headers` and `custom_args`.

@@ -79,7 +79,7 @@ class WebhookController extends Controller
      */
     protected function hasValidSendgridSignature(Request $r): bool
     {
-        $cfg = config('laravel_email.webhook');
+        $cfg = config('esolution_email.webhook');
         if (!filter_var($cfg['verify'] ?? true, FILTER_VALIDATE_BOOLEAN)) {
             return true;
         }
