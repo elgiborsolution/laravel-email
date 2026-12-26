@@ -30,11 +30,21 @@ class WebhookController extends Controller
                 $email = $email ?: DB::table('le_broadcast_recipients')->where('id', $tokenId)->value('email');
             }
 
+            // Ids from the provider may point at rows deleted since the send: keep the event, drop the dangling FK
+            // (both columns are nullable) so PostgreSQL doesn't 500 and SendGrid doesn't retry forever.
+            if ($recipientId && !DB::table('le_broadcast_recipients')->where('id', $recipientId)->exists()) {
+                $recipientId = 0;
+            }
+            $broadcastId = (int)($e['broadcast_id'] ?? 0);
+            if ($broadcastId && !DB::table('le_broadcasts')->where('id', $broadcastId)->exists()) {
+                $broadcastId = 0;
+            }
+
             $sgEventId = isset($e['sg_event_id']) && is_scalar($e['sg_event_id']) ? (string) $e['sg_event_id'] : null;
 
             // SendGrid retries deliveries: a known sg_event_id is a no-op (unique index makes this race-safe).
             $inserted = DB::table('le_email_events')->insertOrIgnore([
-                'broadcast_id' => (int)($e['broadcast_id'] ?? 0) ?: null,
+                'broadcast_id' => $broadcastId ?: null,
                 'recipient_id' => $recipientId ?: null,
                 'sg_event_id' => $sgEventId,
                 'event' => $event ?: 'unknown',
