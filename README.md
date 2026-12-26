@@ -261,7 +261,9 @@ $this->assertDatabaseHas('le_suppressions', ['email' => 'ana@example.com', 'reas
 
 - `SendGridFake::fake(array $overrides = [])`: `$overrides` are `esolution_email` config values (dot keys).
   Assertions: `assertSent($to, ?fn(array $payload, string $provider))`, `assertNotSent`, `assertSentCount`,
-  `assertNothingSent`; `sent()` returns the v3 `/mail/send` JSON bodies. Nothing is faked unless `fake()` is called.
+  `assertNothingSent`; `sent()` returns the v3 `/mail/send` JSON bodies. Nothing is faked unless `fake()` is called; it throws outside the `testing`
+  environment. The fake `MailManager` reads config when first resolved after `fake()`: set config before that
+  (or via `$overrides`), or call `fake()` again.
 - `SendGridWebhook::<event>($recipient, $attributes = [])` (recipient model or email string; a model adds the
   `broadcast_id`/`recipient_id`/`recipient_token` custom args), `->add(...)` for batches, `->signedAt($ts)`,
   `->withInvalidSignature()`, `->unsigned()`, `->toRequest()` (`method`, `uri`, `body`, `headers`), `->send($this)`.

@@ -92,7 +92,8 @@ with no matching row is stored as `null` (no FK error, still `200`). `bounce`/`d
 - `ESolution\LaravelEmail\Testing\SendGridFake::fake(array $overrides = []): static` swaps the `MailManager`
   singleton so SendGrid drivers use an in-memory transport (SDK curl, not Laravel Http, so `Http::fake` can't see it).
   Real driver/job/persistence code runs; success = `202` + `X-Message-Id`. Also sets a generated P-256
-  `webhook.sendgrid_public_key` and `webhook.verify=true`. `failNext(int|Throwable)` queues a rejection/transport error.
+  `webhook.sendgrid_public_key` and `webhook.verify=true`. Testing env only (throws otherwise). The fake manager reads
+  `esolution_email` config when first resolved after `fake()`; later config changes need `fake()` again or `$overrides`. `failNext(int|Throwable)` queues a rejection/transport error.
   Assertions: `assertSent(string $to, ?callable $fn)` (`$fn(array $v3Payload, string $provider)`), `assertNotSent`,
   `assertSentCount`, `assertNothingSent`; `sent()`.
 - `SendGridWebhook::{processed,delivered,deferred,bounce,dropped,open,click,spamreport,unsubscribe}(BroadcastRecipient|string, array $attrs = [])`

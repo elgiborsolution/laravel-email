@@ -79,4 +79,31 @@ class TestingFakesTest extends TestCase
         $this->assertSame('open', json_decode($req['body'], true)[0]['event']);
         $this->assertArrayHasKey('X-Twilio-Email-Event-Webhook-Signature', $req['headers']);
     }
+
+    public function test_fake_refuses_to_run_outside_tests(): void
+    {
+        $this->app['env'] = 'production';
+
+        $this->expectException(\LogicException::class);
+        SendGridFake::fake();
+    }
+
+    public function test_webhook_without_fake_in_this_app_throws_instead_of_reusing_a_stale_key(): void
+    {
+        SendGridFake::fake();
+        $this->refreshApplication(); // what the next test gets
+
+        $this->expectException(\LogicException::class);
+        SendGridWebhook::delivered('a@example.com')->toRequest();
+    }
+
+    public function test_fake_again_replaces_the_signing_key_and_recorded_sends(): void
+    {
+        $first = SendGridFake::fake();
+        $second = SendGridFake::fake();
+
+        $this->assertSame($second, SendGridFake::instance());
+        $this->assertNotSame($first->webhookKey(), $second->webhookKey());
+        SendGridWebhook::open('a@example.com')->send($this)->assertOk(); // signed with the current key
+    }
 }

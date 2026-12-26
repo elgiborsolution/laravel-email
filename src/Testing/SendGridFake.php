@@ -18,8 +18,6 @@ use Throwable;
  */
 class SendGridFake
 {
-    protected static ?self $current = null;
-
     /** @var list<array{provider: string, payload: array}> Accepted (202) v3 /mail/send request bodies, in order. */
     protected array $sent = [];
 
@@ -31,10 +29,16 @@ class SendGridFake
     /**
      * Swap the MailManager singleton for one whose SendGrid drivers use this fake, and configure a generated
      * P-256 webhook key (verify on) for SendGridWebhook. $overrides: esolution_email config values (dot keys).
+     * Like the real singleton, the fake MailManager reads esolution_email config once, when first resolved after
+     * fake(); config changes made after that are not seen (call fake() again, or pass them as $overrides).
      */
     public static function fake(array $overrides = []): static
     {
-        $fake = static::$current = new static();
+        if (! app()->runningUnitTests() && ! app()->environment('testing')) throw new \LogicException('SendGridFake can only be used in tests.');
+
+        $fake = new static();
+        // Stored in the container (not a static) so a refreshed app never sees a fake from an earlier test.
+        app()->instance(static::class, $fake);
 
         $fake->webhookKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         config([
@@ -46,7 +50,8 @@ class SendGridFake
         }
 
         $transport = fn (string $provider) => fn (Mail $mail, array $options) => $fake->handle($provider, $mail);
-        app()->instance(MailManager::class, new class(config('esolution_email'), $transport) extends MailManager {
+        app()->forgetInstance(MailManager::class);
+        app()->singleton(MailManager::class, fn () => new class(config('esolution_email'), $transport) extends MailManager {
             public function __construct(array $config, private \Closure $transport)
             {
                 parent::__construct($config);
@@ -68,7 +73,7 @@ class SendGridFake
     /** The active fake (the one SendGridWebhook signs with). */
     public static function instance(): static
     {
-        return static::$current ?? throw new \LogicException('Call SendGridFake::fake() first.');
+        return app()->bound(static::class) ? app(static::class) : throw new \LogicException('Call SendGridFake::fake() first.');
     }
 
     /**
