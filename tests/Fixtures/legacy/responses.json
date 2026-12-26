@@ -1,0 +1,82 @@
+{
+    "unauthenticated_401": {
+        "status": 401,
+        "body": "{\"message\":\"Unauthenticated.\"}"
+    },
+    "forbidden_403": {
+        "status": 403,
+        "body": "{\n    \"message\": \"This action is unauthorized.\"\n}"
+    },
+    "template_store_201": {
+        "status": 201,
+        "body": "{\"name\":\"welcome\",\"subject\":\"Hi {{name}}\",\"html\":\"<p>Hi<\\/p>\",\"text\":\"Hi\",\"updated_at\":\"2026-12-01T10:00:00.000000Z\",\"created_at\":\"2026-12-01T10:00:00.000000Z\",\"id\":1}"
+    },
+    "template_store_422": {
+        "status": 422,
+        "body": "{\"message\":\"The name has already been taken. (and 1 more error)\",\"errors\":{\"name\":[\"The name has already been taken.\"],\"subject\":[\"The subject field is required.\"]}}"
+    },
+    "templates_index_200": {
+        "status": 200,
+        "body": "{\"current_page\":1,\"data\":[{\"id\":1,\"name\":\"welcome\",\"subject\":\"Hi {{name}}\",\"html\":\"<p>Hi<\\/p>\",\"text\":\"Hi\",\"from_email\":null,\"from_name\":null,\"created_at\":\"2026-12-01T10:00:00.000000Z\",\"updated_at\":\"2026-12-01T10:00:00.000000Z\"}],\"first_page_url\":\"http:\\/\\/localhost\\/laravel-email\\/templates?page=1\",\"from\":1,\"last_page\":1,\"last_page_url\":\"http:\\/\\/localhost\\/laravel-email\\/templates?page=1\",\"links\":[{\"url\":null,\"label\":\"&laquo; Previous\",\"page\":null,\"active\":false},{\"url\":\"http:\\/\\/localhost\\/laravel-email\\/templates?page=1\",\"label\":\"1\",\"page\":1,\"active\":true},{\"url\":null,\"label\":\"Next &raquo;\",\"page\":null,\"active\":false}],\"next_page_url\":null,\"path\":\"http:\\/\\/localhost\\/laravel-email\\/templates\",\"per_page\":50,\"prev_page_url\":null,\"to\":1,\"total\":1}"
+    },
+    "broadcast_create_201": {
+        "status": 201,
+        "body": "{\"name\":\"Launch\",\"template_id\":1,\"custom_args\":{\"c\":\"1\"},\"headers\":{\"X-Campaign\":\"launch\"},\"status\":\"draft\",\"updated_at\":\"2026-12-01T10:00:00.000000Z\",\"created_at\":\"2026-12-01T10:00:00.000000Z\",\"id\":1}"
+    },
+    "broadcast_create_422": {
+        "status": 422,
+        "body": "{\"message\":\"Header [From] is not allowed.\",\"errors\":{\"headers\":[\"Header [From] is not allowed.\"]}}"
+    },
+    "recipients_add_200": {
+        "status": 200,
+        "body": "{\"added\":2}"
+    },
+    "recipients_add_422": {
+        "status": 422,
+        "body": "{\"message\":\"The recipients field is required.\",\"errors\":{\"recipients\":[\"The recipients field is required.\"]}}"
+    },
+    "recipients_add_404": {
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [ESolution\\\\LaravelEmail\\\\Models\\\\Broadcast] 999\"\n}"
+    },
+    "start_200": {
+        "status": 200,
+        "body": "{\"queued\":2}"
+    },
+    "start_409": {
+        "status": 409,
+        "body": "{\"message\":\"Broadcast already started.\"}"
+    },
+    "suppression_store_201": {
+        "status": 201,
+        "body": "{\"email\":\"spam@example.com\",\"reason\":\"manual\",\"updated_at\":\"2026-12-01T10:00:00.000000Z\",\"created_at\":\"2026-12-01T10:00:00.000000Z\",\"id\":1}"
+    },
+    "suppression_store_200_existing": {
+        "status": 200,
+        "body": "{\"id\":1,\"email\":\"spam@example.com\",\"reason\":\"spam\",\"created_at\":\"2026-12-01T10:00:00.000000Z\",\"updated_at\":\"2026-12-01T10:00:00.000000Z\"}"
+    },
+    "suppression_store_422": {
+        "status": 422,
+        "body": "{\"message\":\"The email field must be a valid email address. (and 1 more error)\",\"errors\":{\"email\":[\"The email field must be a valid email address.\"],\"reason\":[\"The selected reason is invalid.\"]}}"
+    },
+    "suppressions_index_200": {
+        "status": 200,
+        "body": "{\"current_page\":1,\"data\":[{\"id\":1,\"email\":\"spam@example.com\",\"reason\":\"spam\",\"created_at\":\"2026-12-01T10:00:00.000000Z\",\"updated_at\":\"2026-12-01T10:00:00.000000Z\"}],\"first_page_url\":\"http:\\/\\/localhost\\/laravel-email\\/suppressions?page=1\",\"from\":1,\"last_page\":1,\"last_page_url\":\"http:\\/\\/localhost\\/laravel-email\\/suppressions?page=1\",\"links\":[{\"url\":null,\"label\":\"&laquo; Previous\",\"page\":null,\"active\":false},{\"url\":\"http:\\/\\/localhost\\/laravel-email\\/suppressions?page=1\",\"label\":\"1\",\"page\":1,\"active\":true},{\"url\":null,\"label\":\"Next &raquo;\",\"page\":null,\"active\":false}],\"next_page_url\":null,\"path\":\"http:\\/\\/localhost\\/laravel-email\\/suppressions\",\"per_page\":50,\"prev_page_url\":null,\"to\":1,\"total\":1}"
+    },
+    "suppression_destroy_200": {
+        "status": 200,
+        "body": "{\"deleted\":true}"
+    },
+    "suppression_destroy_404": {
+        "status": 404,
+        "body": "{\n    \"message\": \"No query results for model [ESolution\\\\LaravelEmail\\\\Models\\\\Suppression] 1\"\n}"
+    },
+    "webhook_401": {
+        "status": 401,
+        "body": "{\"message\":\"Invalid signature.\"}"
+    },
+    "webhook_200": {
+        "status": 200,
+        "body": "{\"ok\":true}"
+    }
+}
