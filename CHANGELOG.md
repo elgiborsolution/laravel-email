@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.4.0] - 2026-12-26
+
+### Added
+- `Testing\SendGridFake`: in-memory SendGrid transport for app tests (`fake()`, `failNext()`, `assertSent()`,
+  `assertNotSent()`, `assertSentCount()`, `assertNothingSent()`); driver, job and persistence code still run.
+- `Testing\SendGridWebhook`: builds ECDSA-signed SendGrid Event Webhook requests (`toRequest()`, `send($test)`).
+- Model factories for `EmailTemplate`, `Broadcast`, `BroadcastRecipient` (`Model::factory()`).
+- `SendGridDriver` accepts an optional transport closure (second constructor argument; test seam, default unchanged).
+
 ## [2.3.0] - 2026-12-26
 
 ### Added

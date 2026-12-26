@@ -89,9 +89,18 @@ with no matching row is stored as `null` (no FK error, still `200`). `bounce`/`d
 
 ## Testing in apps
 
-No fake driver. `Queue::fake()` and assert `SendEmailJob` pushed, or bind a `MailManager` subclass whose `driver()`
-returns a stub `MailDriver` (pattern in `tests/Feature/BroadcastDeliveryTest.php`). Webhook tests can set
-`esolution_email.webhook.verify` to `false` or sign with a generated P-256 key (`tests/Feature/WebhookSignatureTest.php`).
+- `ESolution\LaravelEmail\Testing\SendGridFake::fake(array $overrides = []): static` swaps the `MailManager`
+  singleton so SendGrid drivers use an in-memory transport (SDK curl, not Laravel Http, so `Http::fake` can't see it).
+  Real driver/job/persistence code runs; success = `202` + `X-Message-Id`. Also sets a generated P-256
+  `webhook.sendgrid_public_key` and `webhook.verify=true`. `failNext(int|Throwable)` queues a rejection/transport error.
+  Assertions: `assertSent(string $to, ?callable $fn)` (`$fn(array $v3Payload, string $provider)`), `assertNotSent`,
+  `assertSentCount`, `assertNothingSent`; `sent()`.
+- `SendGridWebhook::{processed,delivered,deferred,bounce,dropped,open,click,spamreport,unsubscribe}(BroadcastRecipient|string, array $attrs = [])`
+  or `::event($type, ...)`; `->add(...)`, `->signedAt(int)`, `->withInvalidSignature()`, `->unsigned()`,
+  `->toRequest(): array{method,uri,body,headers}`, `->send($testCase): TestResponse`. Signs with the fake's key.
+- Factories: `EmailTemplate::factory()`, `Broadcast::factory()`, `BroadcastRecipient::factory()` (queued, no faker).
+- Example: `tests/Feature/TestingFakesTest.php`. Use `app()->call([$job, 'handle'])` for a single worker attempt;
+  `dispatch_sync` also runs `failed()` on error.
 
 ## Invariants (do not break)
 

@@ -240,9 +240,31 @@ provider, and add the provider under `providers` in `config/esolution_email.php`
 
 ## Testing in your app
 
-There is no fake driver. Use `Queue::fake()` and assert `SendEmailJob` was pushed, or bind a `MailManager`
-subclass whose `driver()` returns a stub `MailDriver`. Set `providers.*.sandbox_mode` to `true` to let SendGrid
-validate messages without delivering them.
+`ESolution\LaravelEmail\Testing\SendGridFake` replaces only the SendGrid HTTP call (the SDK uses its own curl
+client, so `Http::fake()` cannot intercept it): the driver, `SendEmailJob` claim/retry and persistence all run.
+Accepted sends return a real-shaped `202` with an `X-Message-Id`, stored as `provider_message_id`.
+`fake()` also configures a generated P-256 webhook key, so `SendGridWebhook` builds correctly signed
+Event Webhook requests. Factories: `EmailTemplate::factory()`, `Broadcast::factory()`, `BroadcastRecipient::factory()`.
+
+```php
+use ESolution\LaravelEmail\Jobs\SendEmailJob;
+use ESolution\LaravelEmail\Models\BroadcastRecipient;
+use ESolution\LaravelEmail\Testing\{SendGridFake, SendGridWebhook};
+
+$fake = SendGridFake::fake();                       // ->failNext(503) / ->failNext(new \RuntimeException('timeout'))
+$rcpt = BroadcastRecipient::factory()->create(['email' => 'ana@example.com']);
+dispatch_sync(new SendEmailJob($rcpt->broadcast_id, $rcpt->id));
+$fake->assertSent('ana@example.com', fn (array $payload) => $payload['subject'] !== '');
+SendGridWebhook::bounce($rcpt->fresh())->send($this)->assertOk();   // also delivered/open/click/spamreport/...
+$this->assertDatabaseHas('le_suppressions', ['email' => 'ana@example.com', 'reason' => 'bounce']);
+```
+
+- `SendGridFake::fake(array $overrides = [])`: `$overrides` are `esolution_email` config values (dot keys).
+  Assertions: `assertSent($to, ?fn(array $payload, string $provider))`, `assertNotSent`, `assertSentCount`,
+  `assertNothingSent`; `sent()` returns the v3 `/mail/send` JSON bodies. Nothing is faked unless `fake()` is called.
+- `SendGridWebhook::<event>($recipient, $attributes = [])` (recipient model or email string; a model adds the
+  `broadcast_id`/`recipient_id`/`recipient_token` custom args), `->add(...)` for batches, `->signedAt($ts)`,
+  `->withInvalidSignature()`, `->unsigned()`, `->toRequest()` (`method`, `uri`, `body`, `headers`), `->send($this)`.
 
 ## License
 Apache-2.0, see [LICENSE](LICENSE).
