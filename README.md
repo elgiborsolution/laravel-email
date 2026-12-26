@@ -75,8 +75,16 @@ Apps without laravel-authentication must define Gates with these names.
   Events are de-duplicated by `sg_event_id`: a retried delivery stores nothing and changes nothing.
 - **Mass send**: `start` needs `Email.Broadcasts.Send`, is rate limited (`routes.send_throttle`) and only
   works on a `draft` broadcast (repeat calls get `409`), so recipients are never queued twice.
-- **No double delivery**: `SendEmailJob` has `$tries = 1` and skips recipients already marked sent. Failed
-  sends (network error / non-2xx from SendGrid) throw and land in `failed_jobs` instead of being marked sent.
+- **No double delivery**: recipients are unique per broadcast (`broadcast_id`, `email`); adding an address twice is
+  ignored. Each send job atomically claims its recipient (`status` `queued` -> `sending`), so duplicate jobs or
+  overlapping workers send at most once.
+- **Failures**: `SendEmailJob` retries 3 times (backoff 60s, 300s). Between attempts the recipient returns to
+  `queued`; after the last attempt it is `failed` with the error message in `error`. Recipient `status` is one of
+  `queued`, `sending`, `sent`, `failed`, `skipped` (suppressed). Note: a timeout after SendGrid accepted the
+  request can lead to a retry delivering twice; set `$tries` lower in a subclass if that matters more than loss.
+- **Lost jobs**: `php artisan laravel-email:requeue-stuck --minutes=60` re-dispatches recipients of running
+  broadcasts still `queued` after N minutes (safe with pending jobs thanks to the claim). Rows stuck in `sending`
+  longer than N minutes are listed but not re-sent (they may already be delivered); resolve them manually.
 - **HTML escaping**: `{{name}}`, `{{email}}`, `{{unsubscribe_url}}` are HTML-escaped in the HTML body (plain-text
   body stays raw). Template HTML itself is trusted: only give `Email.Templates.Create` to trusted users.
 - **Custom headers** on broadcasts: names must match `^[A-Za-z0-9-]+$`; addressing/content headers (`From`, `To`, `Cc`,
@@ -86,6 +94,14 @@ Apps without laravel-authentication must define Gates with these names.
 - **Unsubscribe**: `GET` only shows a confirm page so link scanners cannot unsubscribe people; `POST` unsubscribes.
 - Outbound SendGrid calls use connect/request timeouts (`providers.*.timeout`, `connect_timeout`).
   The API key is never logged or included in exception messages.
+
+## Upgrading to 2.1
+
+- Run `php artisan migrate` (re-publish migrations if you publish them). The migration collapses duplicate
+  recipients per broadcast (keeps the sent row, else the oldest; moves their events; the merged rows' tokens
+  stay valid via `le_broadcast_recipient_token_aliases`, so unsubscribe/tracking links in sent emails keep working), then adds the unique
+  index and the `status` / `error` columns. Already-sent rows get `status = sent`.
+- `POST /broadcasts/{id}/recipients` returns `added` = rows actually inserted (duplicates are ignored, not updated).
 
 ## Upgrading to 2.0
 

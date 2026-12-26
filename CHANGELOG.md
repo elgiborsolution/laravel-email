@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.0] - 2026-12-26
+
+### Fixed
+- A recipient could receive the same broadcast twice (duplicate rows, re-dispatched or overlapping jobs).
+  New migration de-duplicates existing rows (merged rows' tokens stay valid for unsubscribe, tracking and
+  webhooks via a new `le_broadcast_recipient_token_aliases` table; safe to re-run after a partial failure) and adds a unique `(broadcast_id, email)` index; recipients are
+  inserted with insert-or-ignore; the send job atomically claims a recipient (`queued` -> `sending`) before sending.
+- A transient send error left recipients unsent with no status. Jobs now retry (3 tries, backoff 60s/300s) and,
+  when retries run out, mark the recipient `failed` with the error message.
+
+### Added
+- Recipient `status` (`queued|sending|sent|failed|skipped`) and `error` columns.
+- `laravel-email:requeue-stuck {--minutes=60}` command to re-dispatch lost jobs; also lists recipients stuck in `sending` (not re-sent).
+
 ## [2.0.0] - 2026-12-25
 
 ### Security

@@ -26,6 +26,10 @@ class LaravelEmailServiceProvider extends ServiceProvider
             __DIR__.'/../database/migrations/' => database_path('migrations'),
         ], 'laravel-email-migrations');
 
+        if ($this->app->runningInConsole()) {
+            $this->commands([Console\RequeueStuckRecipients::class]);
+        }
+
         $this->loadRoutesFrom(__DIR__.'/../routes/api.php');
         $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
     }

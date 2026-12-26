@@ -57,11 +57,6 @@ class SendEmailJobTest extends TestCase
         $this->assertSame([], $this->sent);
     }
 
-    public function test_job_is_never_retried(): void
-    {
-        $this->assertSame(1, (new SendEmailJob(1, 1))->tries);
-    }
-
     public function test_sendgrid_transport_failure_is_reported_not_swallowed(): void
     {
         $driver = new SendGridDriver(['api_key' => 'SG.secret', 'host' => 'http://127.0.0.1:1', 'timeout' => 2, 'connect_timeout' => 1]);

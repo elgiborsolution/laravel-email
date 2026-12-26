@@ -5,7 +5,7 @@ namespace ESolution\LaravelEmail\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
-use ESolution\LaravelEmail\Models\Suppression;
+use ESolution\LaravelEmail\Models\{BroadcastRecipient, Suppression};
 
 class WebhookController extends Controller
 {
@@ -24,9 +24,10 @@ class WebhookController extends Controller
             $token = $e['recipient_token'] ?? null;
             $email = $e['email'] ?? null;
 
-            if (!$recipientId && $token) {
-                $row = DB::table('le_broadcast_recipients')->select('id','email')->where('token', $token)->first();
-                if ($row) { $recipientId = (int)$row->id; $email = $email ?: $row->email; }
+            // Token wins over recipient_id: a merged duplicate's id no longer exists, its token is aliased.
+            if (is_string($token) && ($tokenId = BroadcastRecipient::idForToken($token))) {
+                $recipientId = $tokenId;
+                $email = $email ?: DB::table('le_broadcast_recipients')->where('id', $tokenId)->value('email');
             }
 
             $sgEventId = isset($e['sg_event_id']) && is_scalar($e['sg_event_id']) ? (string) $e['sg_event_id'] : null;
