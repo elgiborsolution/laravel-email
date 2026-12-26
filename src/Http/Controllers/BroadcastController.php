@@ -51,13 +51,9 @@ class BroadcastController extends Controller
                 'updated_at' => now(),
             ];
         }
-        // Upsert by token (unique)
-        DB::table('le_broadcast_recipients')->upsert(
-            $rows,
-            ['token'],
-            ['email','name','updated_at']
-        );
-        return response()->json(['added' => count($rows)]);
+        // Unique (broadcast_id, email): an address already on the broadcast is ignored, never added twice.
+        $added = DB::table('le_broadcast_recipients')->insertOrIgnore($rows);
+        return response()->json(['added' => $added]);
     }
 
     public function start(Request $r, Broadcast $broadcast)
@@ -72,7 +68,7 @@ class BroadcastController extends Controller
         }
 
         $i = 0;
-        foreach (BroadcastRecipient::where('broadcast_id', $broadcast->id)->whereNull('sent_at')->cursor() as $rcpt) {
+        foreach (BroadcastRecipient::where('broadcast_id', $broadcast->id)->where('status', 'queued')->cursor() as $rcpt) {
             SendEmailJob::dispatch($broadcast->id, $rcpt->id)->delay(now()->addSeconds((int)($i*$delaySeconds)));
             $i++;
         }

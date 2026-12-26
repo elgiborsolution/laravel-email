@@ -16,8 +16,9 @@ class SendEmailJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    // Sending is not idempotent: never retry automatically (a retry could deliver twice).
-    public int $tries = 1;
+    // Retries are safe against duplicate jobs: each attempt must atomically claim the recipient (queued -> sending).
+    public int $tries = 3;
+    public array $backoff = [60, 300];
 
     public int $broadcastId;
     public int $recipientId;
@@ -30,16 +31,40 @@ class SendEmailJob implements ShouldQueue
 
     public function handle(MailManager $manager): void
     {
+        // Atomic claim: a duplicate job or overlapping worker affects 0 rows and stops here.
+        $claimed = BroadcastRecipient::whereKey($this->recipientId)->where('status', 'queued')
+            ->whereNull('sent_at')->update(['status' => 'sending']);
+        if ($claimed !== 1) {
+            return;
+        }
+
+        try {
+            $this->send($manager);
+        } catch (\Throwable $e) {
+            // Release for the next attempt; failed() marks it failed once retries run out.
+            BroadcastRecipient::whereKey($this->recipientId)->where('status', 'sending')->update(['status' => 'queued']);
+            throw $e;
+        }
+    }
+
+    public function failed(?\Throwable $e): void
+    {
+        BroadcastRecipient::whereKey($this->recipientId)->whereIn('status', ['queued', 'sending'])->update([
+            'status' => 'failed',
+            // Driver messages carry no credentials; class name only if there is no message.
+            'error' => Str::limit($e?->getMessage() ?: ($e ? get_class($e) : 'Job failed'), 490),
+        ]);
+    }
+
+    private function send(MailManager $manager): void
+    {
         $broadcast = Broadcast::findOrFail($this->broadcastId);
         $rcpt = BroadcastRecipient::findOrFail($this->recipientId);
 
-        if ($rcpt->sent_at) {
-            return; // already sent
-        }
-
         // Suppression check (global)
         if (Suppression::where('email', strtolower($rcpt->email))->exists()) {
-            return; // skip sending
+            $rcpt->update(['status' => 'skipped']);
+            return;
         }
 
         $tpl = EmailTemplate::findOrFail($broadcast->template_id);
@@ -90,6 +115,8 @@ class SendEmailJob implements ShouldQueue
         $driver = $manager->driver($broadcast->provider_key);
         $resp = $driver->send($message);
 
+        $rcpt->status = 'sent';
+        $rcpt->error = null;
         $rcpt->sent_at = Carbon::now();
         $rcpt->provider_message_id = $resp['provider_message_id'] ?? null;
         $rcpt->save();
