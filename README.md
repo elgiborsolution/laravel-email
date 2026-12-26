@@ -1,4 +1,4 @@
-# ESolution Laravel Email (v2.0)
+# ESolution Laravel Email
 
 Package Laravel untuk broadcast email multi-provider (SendGrid-ready) dengan template, tracking event, **global suppression list**, dan optimasi deliverability.
 
@@ -26,6 +26,85 @@ Jalankan queue:
 ```bash
 php artisan queue:work
 ```
+
+Migrations are also auto-loaded by the service provider, so publishing them is optional (publish only if you
+want copies in your app). Publish tags: `laravel-email-config`, `laravel-email-migrations`.
+
+## Quick start (HTTP API)
+
+All admin calls go to `/laravel-email/...` with an authenticated user (`auth:api`) holding the permission
+listed in the routes table below.
+
+1. Create a template (`Email.Templates.Create`):
+
+   ```http
+   POST /laravel-email/templates
+   {"name": "promo-dec", "subject": "Promo Desember", "html": "<p>Hi {{name}}</p>{{tracking_pixel}}<a href=\"{{unsubscribe_url}}\">Unsubscribe</a>", "text": "Hi {{name}}. Unsubscribe: {{unsubscribe_url}}", "from_email": "promo@example.com", "from_name": "Example"}
+   ```
+
+   `name` must be unique; `subject` required; `html`, `text`, `from_email`, `from_name` optional
+   (`from_*` falls back to `mail.from.*`).
+
+2. Create a draft broadcast (`Email.Broadcasts.Create`):
+
+   ```http
+   POST /laravel-email/broadcasts
+   {"name": "Promo Desember", "template_id": 1, "provider_key": null, "headers": {"X-Campaign": "dec"}, "custom_args": {"campaign": "dec"}}
+   ```
+
+   `provider_key` picks a key from `providers` (null = strategy). `custom_args` are sent to SendGrid with each
+   message, next to `broadcast_id`, `recipient_id` and `recipient_token` added by the package.
+
+3. Add recipients (`Email.Broadcasts.Edit`, up to `max_recipients_per_request` per call; repeat for more):
+
+   ```http
+   POST /laravel-email/broadcasts/1/recipients
+   {"recipients": [{"email": "a@example.com", "name": "A"}, {"email": "b@example.com"}]}
+   ```
+
+   Response `{"added": n}` counts rows actually inserted. Emails are lower-cased; duplicates are ignored.
+
+4. Start (`Email.Broadcasts.Send`): `POST /laravel-email/broadcasts/1/start` → `{"queued": n}`. The broadcast
+   moves `draft` → `queued` → `sending`; one `SendEmailJob` per recipient is dispatched, spaced by
+   `60 / rate_limit_per_minute` seconds. A second call returns `409`.
+
+Check progress in `le_broadcast_recipients.status` (`queued`, `sending`, `sent`, `failed`, `skipped`) and the
+`sent_at`, `opened_at`, `unsubscribed_at`, `bounced_at`, `provider_message_id`, `error` columns. The package
+has no read endpoint for broadcasts or recipients: query the models (`ESolution\LaravelEmail\Models\*`) directly.
+
+## Configuration (`config/laravel_email.php`)
+
+| Key | Meaning |
+|---|---|
+| `strategy` | `round_robin` (rotate over `providers` per send, within a worker process) or `fixed` (`default_provider`). |
+| `default_provider` | Provider key used by `fixed`. |
+| `providers` | Named accounts: `driver` (`sendgrid`), `api_key`, `from_email`, `from_name`, `sandbox_mode`, optional `host`, `timeout`, `connect_timeout`. |
+| `routes` | `prefix`, admin `middleware`, `send_throttle`, `webhook_middleware`, `public_middleware`. |
+| `permissions` | Ability name per admin route (see table below). |
+| `webhook` | `sendgrid_public_key`, `verify`, `tolerance`. |
+| `rate_limit_per_minute` | Spacing of send jobs when a broadcast starts. |
+| `max_recipients_per_request` | Max recipients per add-recipients call (default 1000). |
+| `list_unsubscribe` | Add `List-Unsubscribe` + `List-Unsubscribe-Post` headers (default `true`). |
+
+## Tables
+
+| Table | Model | Content |
+|---|---|---|
+| `le_email_templates` | `EmailTemplate` | name, subject, html, text, from_email, from_name |
+| `le_broadcasts` | `Broadcast` | name, template_id, provider_key, status, headers, custom_args |
+| `le_broadcast_recipients` | `BroadcastRecipient` | one row per (broadcast, email): token, status, error, timestamps |
+| `le_broadcast_recipient_token_aliases` | – | tokens of duplicate rows merged by the 2.1 migration |
+| `le_email_events` | `EmailEvent` | raw SendGrid webhook events (unique `sg_event_id`) |
+| `le_suppressions` | `Suppression` | email (unique), reason `unsubscribe` / `bounce` / `spam` / `manual` |
+
+## SendGrid webhook setup
+
+Point the SendGrid Event Webhook to `https://your-app/laravel-email/webhook/sendgrid`, enable *Signed Event
+Webhook* and copy its verification key to `SENDGRID_WEBHOOK_PUBLIC_KEY`. Each event is stored in
+`le_email_events`; events are matched to recipients through the `recipient_token` / `recipient_id` custom args.
+`bounce`, `dropped`, `spamreport` and `unsubscribe` add the address to the suppression list and set
+`bounced_at` / `unsubscribed_at` on the recipient. The package fires no Laravel events; read `le_email_events`
+or the recipient columns.
 
 ## Fitur
 - Multi-account provider (round-robin/fixed)
@@ -135,7 +214,20 @@ composer test
 - Hindari spam trigger words, tambah plain-text version, dan pertahankan ratio teks/HTML yang sehat.
 
 ## Ekstensi Driver
-Implement `ESolution\LaravelEmail\Contracts\MailDriver`, daftarkan di `config/laravel_email.php` → `providers`.
+`ESolution\LaravelEmail\Support\MailManager` only resolves `driver => 'sendgrid'` out of the box. To add a
+provider, implement `ESolution\LaravelEmail\Contracts\MailDriver` (`send(array $message): array`, return
+`['provider_message_id' => ?string]`, throw on failure), extend `MailManager` overriding the protected
+`resolve(string $name): MailDriver`, bind your subclass as the `MailManager` singleton in your app's service
+provider, and add the provider under `providers` in `config/laravel_email.php`.
+
+`$message` contains `from` (`email`, `name`), `to` (list of `email`, `name`), `subject`, `html`, `text`,
+`headers` and `custom_args`.
+
+## Testing in your app
+
+There is no fake driver. Use `Queue::fake()` and assert `SendEmailJob` was pushed, or bind a `MailManager`
+subclass whose `driver()` returns a stub `MailDriver`. Set `providers.*.sandbox_mode` to `true` to let SendGrid
+validate messages without delivering them.
 
 ## License
 Apache-2.0, see [LICENSE](LICENSE).
