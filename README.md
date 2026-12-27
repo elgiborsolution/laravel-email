@@ -113,8 +113,60 @@ What each allows and how to create them: see [Routes & permissions](#routes--per
 
 ## Events
 
-None. The package fires no Laravel events: read delivery state from `le_broadcast_recipients` and
-`le_email_events` (see [SendGrid webhook setup](#sendgrid-webhook-setup)).
+The package fires no events of its own: read delivery state from `le_broadcast_recipients` and
+`le_email_events` (see [SendGrid webhook setup](#sendgrid-webhook-setup)). The notification channel dispatches
+Laravel's `Illuminate\Notifications\Events\NotificationFailed` on failure (see [Notifications](#notifications)).
+
+## Notifications
+
+Send Laravel notifications through the package's SendGrid sender with the `esolution-email` channel (or
+`ESolution\LaravelEmail\Notifications\EmailChannel::class`). Event webhooks and the global suppression list apply;
+the open pixel and unsubscribe links are broadcast-only.
+
+```php
+use ESolution\LaravelEmail\Notifications\EmailMessage;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Notification;
+
+class InvoiceReady extends Notification implements ShouldQueue   // queue it: no SendGrid call in the request
+{
+    use Queueable;
+
+    public function via(object $notifiable): array
+    {
+        return ['esolution-email'];
+    }
+
+    public function toEsolutionEmail(object $notifiable): EmailMessage
+    {
+        return (new EmailMessage)
+            ->subject('Invoice INV-1 is ready')
+            ->html('<p>Your invoice is ready.</p>')      // you escape your own HTML
+            ->text('Your invoice is ready.')
+            ->header('X-Invoice', 'INV-1');              // optional: from($email, $name), customArgs([...]), provider('sg2')
+    }
+}
+
+$user->notify(new InvoiceReady());
+Notification::route('esolution-email', 'ana@example.com')->notify(new InvoiceReady());
+```
+
+- **Address:** `routeNotificationForEsolutionEmail()` on the notifiable (a string, or `['ana@example.com' => 'Ana']`),
+  else its `mail` route (the `Notifiable` default is the `email` attribute). Lower-cased before sending.
+- **Sender:** `from()` or `config('mail.from')`; provider = `provider()` or the configured strategy.
+- **Validation:** recipient and sender must be valid addresses without line breaks; subject, names and header values
+  must not contain line breaks; custom headers follow the same allow-list as the broadcast API (no `From`, `To`,
+  `Bcc`, `Reply-To`, `Subject`, `Content-*`, ...).
+- **Suppressed addresses** (`le_suppressions`, e.g. after a bounce) are skipped: nothing is sent, no error.
+- **Failures:** invalid input or a provider error dispatches `NotificationFailed` (channel `esolution-email`,
+  `data`: `code`, `message`, `exception`) and then throws `ESolution\LaravelEmail\Notifications\EmailNotificationException`
+  (`errorCode()`: `EMAIL_INVALID_ADDRESS`, `EMAIL_HEADER_REJECTED` or `EMAIL_SEND_FAILED`), so a queued notification
+  is retried by the queue and a synchronous caller sees the error.
+- Each send carries the SendGrid custom arg `notification` (class name), returned on event webhooks.
+- **Testing:** `SendGridFake::fake()` then `->assertNotificationSent(InvoiceReady::class, 'ana@example.com')`,
+  `->assertNotificationNotSent(...)` (recipient optional), `->notificationSends($class, ?$to)`. Laravel's
+  `Notification::fake()` keeps working for apps that only check `via()`.
 
 ## Tables
 
@@ -265,7 +317,7 @@ $this->assertDatabaseHas('le_suppressions', ['email' => 'ana@example.com', 'reas
 
 - `SendGridFake::fake(array $overrides = [])`: `$overrides` are `esolution_email` config values (dot keys).
   Assertions: `assertSent($to, ?fn(array $payload, string $provider))`, `assertNotSent`, `assertSentCount`,
-  `assertNothingSent`; `sent()` returns the v3 `/mail/send` JSON bodies. Nothing is faked unless `fake()` is called; it throws outside the `testing`
+  `assertNothingSent`, `assertNotificationSent($notificationClass, ?$to)`, `assertNotificationNotSent` (notification channel); `sent()` returns the v3 `/mail/send` JSON bodies. Nothing is faked unless `fake()` is called; it throws outside the `testing`
   environment. The fake `MailManager` reads config when first resolved after `fake()`: set config before that
   (or via `$overrides`), or call `fake()` again.
 - `SendGridWebhook::<event>($recipient, $attributes = [])` (recipient model or email string; a model adds the

@@ -3,8 +3,10 @@
 namespace ESolution\LaravelEmail;
 
 use ElgiborSolution\Support\Config\LegacyConfig;
-use Illuminate\Support\ServiceProvider;
+use ESolution\LaravelEmail\Notifications\EmailChannel;
 use ESolution\LaravelEmail\Support\MailManager;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Support\ServiceProvider;
 
 class LaravelEmailServiceProvider extends ServiceProvider
 {
@@ -17,6 +19,11 @@ class LaravelEmailServiceProvider extends ServiceProvider
 
         $this->app->singleton(MailManager::class, function($app){
             return new MailManager(config('esolution_email'));
+        });
+
+        // Notification channel `esolution-email` (the class name EmailChannel::class works too).
+        $this->callAfterResolving(ChannelManager::class, function (ChannelManager $channels) {
+            $channels->extend(EmailChannel::NAME, fn ($app) => $app->make(EmailChannel::class));
         });
     }
 

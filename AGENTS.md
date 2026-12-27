@@ -26,6 +26,15 @@ php artisan queue:work                                       # sends run as queu
 - `ESolution\LaravelEmail\Contracts\MailDriver`: `send(array $message): array` — `$message` keys `from`, `to`, `subject`, `html`,
   `text`, `headers`, `custom_args`; returns `['provider_message_id' => ?string]`; throws on failure.
 - `ESolution\LaravelEmail\Drivers\SendGridDriver` — SendGrid v3 via `sendgrid/sendgrid`; throws `RuntimeException` on non-2xx.
+- Notification channel `esolution-email` (registered on `ChannelManager` via `extend`; the class name works too):
+  `ESolution\LaravelEmail\Notifications\EmailChannel::send(object $notifiable, Notification $n): ?array`. The notification's
+  `toEsolutionEmail($notifiable): EmailMessage` (`subject()`, `html()`, `text()`, `from($email, ?$name)`, `header($n, $v)`,
+  `customArgs(array)`, `provider($key)`). Address: `routeNotificationFor('esolution-email')`, else the `mail` route. Validates
+  addresses (`email` rule, no CR/LF), subject/names/header values (no CR/LF) and header names (`Support\HeaderGuard::allowedName`,
+  shared with the broadcast API); skips suppressed addresses (returns null); sends via `MailManager::driver($message->provider)`
+  with custom arg `notification` = class. Failures: dispatch `NotificationFailed` (`data` code/message/exception), then throw
+  `Notifications\EmailNotificationException` (`ApiException`; `EMAIL_INVALID_ADDRESS` / `EMAIL_HEADER_REJECTED` 422,
+  `EMAIL_SEND_FAILED` 502).
 - `ESolution\LaravelEmail\Jobs\SendEmailJob(int $broadcastId, int $recipientId)` — claims, renders and sends one recipient; 3 tries, backoff 60s/300s.
 - Models (`ESolution\LaravelEmail\Models`): `EmailTemplate` (`le_email_templates`), `Broadcast` (`le_broadcasts`),
   `BroadcastRecipient` (`le_broadcast_recipients`, `idForToken(?string $token): ?int` resolves aliased tokens),
@@ -84,7 +93,7 @@ From `config('esolution_email.permissions')`: `Email.Templates.View`, `Email.Tem
 
 ## Events
 
-No Laravel events are fired. Delivery state lives in `le_broadcast_recipients` (`status`, `sent_at`, `opened_at`,
+The package fires no events of its own; the notification channel dispatches Laravel's `NotificationFailed`. Delivery state lives in `le_broadcast_recipients` (`status`, `sent_at`, `opened_at`,
 `unsubscribed_at`, `bounced_at`, `provider_message_id`, `error`) and `le_email_events`.
 
 SendGrid webhook: ECDSA P-256/SHA-256 signature over `timestamp . raw body` (headers
@@ -102,7 +111,8 @@ with no matching row is stored as `null` (no FK error, still `200`). `bounce`/`d
   `webhook.sendgrid_public_key` and `webhook.verify=true`. Testing env only (throws otherwise). The fake manager reads
   `esolution_email` config when first resolved after `fake()`; later config changes need `fake()` again or `$overrides`. `failNext(int|Throwable)` queues a rejection/transport error.
   Assertions: `assertSent(string $to, ?callable $fn)` (`$fn(array $v3Payload, string $provider)`), `assertNotSent`,
-  `assertSentCount`, `assertNothingSent`; `sent()`.
+  `assertSentCount`, `assertNothingSent`; `sent()`. Notification channel: `assertNotificationSent(string $class, ?string $to = null)`,
+  `assertNotificationNotSent(...)`, `notificationSends(string $class, ?string $to = null): list` (sends tagged with custom arg `notification`).
 - `SendGridWebhook::{processed,delivered,deferred,bounce,dropped,open,click,spamreport,unsubscribe}(BroadcastRecipient|string, array $attrs = [])`
   or `::event($type, ...)`; `->add(...)`, `->signedAt(int)`, `->withInvalidSignature()`, `->unsigned()`,
   `->toRequest(): array{method,uri,body,headers}`, `->send($testCase): TestResponse`. Signs with the fake's key.

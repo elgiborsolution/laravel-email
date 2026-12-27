@@ -1,5 +1,9 @@
 # Upgrade guide
 
+## From 3.0 to 3.1
+
+No breaking changes. Adds the `esolution-email` notification channel (README "Notifications").
+
 ## From 2.x to 3.0
 
 Requires elgibor-solution/laravel-support ^1.1 (pulled in by composer), PHP ^8.3, Laravel 12 or 13.

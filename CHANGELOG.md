@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.1.0] - 2026-12-27
+
+### Added
+- Laravel notification channel `esolution-email` (`ESolution\LaravelEmail\Notifications\EmailChannel`): a notification's
+  `toEsolutionEmail()` returns an `EmailMessage` that is sent through the package's SendGrid sender, so event webhooks and the
+  suppression list apply. Suppressed addresses are skipped; invalid addresses and header injection are rejected with the same
+  rules as the broadcast API. Failures dispatch `NotificationFailed` and throw `EmailNotificationException`
+  (`EMAIL_INVALID_ADDRESS`, `EMAIL_HEADER_REJECTED`, `EMAIL_SEND_FAILED`).
+- `SendGridFake::assertNotificationSent()`, `assertNotificationNotSent()`, `notificationSends()`.
+
+### Changed
+- The broadcast API's header-name allow-list moved to `Support\HeaderGuard` (shared with the channel; same rules).
+
 ## [3.0.0] - 2026-12-26
 
 ### Breaking
