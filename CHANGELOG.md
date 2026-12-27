@@ -8,10 +8,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - Laravel notification channel `esolution-email` (`ESolution\LaravelEmail\Notifications\EmailChannel`): a notification's
   `toEsolutionEmail()` returns an `EmailMessage` that is sent through the package's SendGrid sender, so event webhooks and the
   suppression list apply. Suppressed addresses are skipped; invalid addresses and header injection are rejected with the same
-  rules as the broadcast API. Every failure dispatches `NotificationFailed` with a code. Permanent ones
-  (`EMAIL_INVALID_ADDRESS`, `EMAIL_HEADER_REJECTED`, `EMAIL_SEND_REJECTED` = SendGrid 4xx except 429) are not thrown;
-  transient ones (`EMAIL_SEND_FAILED` = 5xx, 429, timeout/connection error) throw `EmailNotificationException` so the
-  queue retries.
+  header rules as the broadcast API and stricter address validation (`email:rfc,filter`); array routes send one message
+  per address. Every failure dispatches `NotificationFailed` with a code. Permanent ones (`EMAIL_INVALID_ADDRESS`,
+  `EMAIL_INVALID_MESSAGE`, `EMAIL_HEADER_REJECTED`, `EMAIL_SEND_REJECTED` = other SendGrid 4xx / SDK input errors) are
+  not thrown; transient ones (`EMAIL_SEND_FAILED` = 5xx, 429, 401/403, timeout/connection error) throw
+  `EmailNotificationException` so the queue retries.
 - `SendGridFake::assertNotificationSent()`, `assertNotificationNotSent()`, `notificationSends()`.
 
 ### Changed

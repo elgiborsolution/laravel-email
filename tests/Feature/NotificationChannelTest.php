@@ -2,11 +2,13 @@
 
 namespace ESolution\LaravelEmail\Tests\Feature;
 
+use ESolution\LaravelEmail\Contracts\MailDriver;
 use ESolution\LaravelEmail\Models\Suppression;
 use ESolution\LaravelEmail\Notifications\EmailChannel;
 use ESolution\LaravelEmail\Notifications\EmailMessage;
 use ESolution\LaravelEmail\Notifications\EmailNotificationException;
 use ESolution\LaravelEmail\Testing\SendGridFake;
+use ESolution\LaravelEmail\Support\MailManager;
 use ESolution\LaravelEmail\Tests\TestCase;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -18,6 +20,7 @@ use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use SendGrid\Mail\TypeException;
 
 class NotificationChannelTest extends TestCase
 {
@@ -68,6 +71,11 @@ class NotificationChannelTest extends TestCase
             'reserved header' => [fn () => new Customer('a@example.com'), fn (EmailMessage $m) => $m->header('Bcc', 'x@evil.test'), 'EMAIL_HEADER_REJECTED'],
             'crlf header value' => [fn () => new Customer('a@example.com'), fn (EmailMessage $m) => $m->header('X-Campaign', "a\r\nBcc: x"), 'EMAIL_HEADER_REJECTED'],
             'invalid from' => [fn () => new Customer('a@example.com'), fn (EmailMessage $m) => $m->from('nope'), 'EMAIL_INVALID_ADDRESS'],
+            'localhost domain' => [fn () => new Customer('a@localhost'), null, 'EMAIL_INVALID_ADDRESS'],
+            'dotless domain' => [fn () => new Customer('a@b'), null, 'EMAIL_INVALID_ADDRESS'],
+            'quoted local part' => [fn () => new Customer('"a b"@x.com'), null, 'EMAIL_INVALID_ADDRESS'],
+            'one bad address in an array route' => [fn () => new Customer(['ok@example.com' => 'Ok', 'a@b']), null, 'EMAIL_INVALID_ADDRESS'],
+            'no content' => [fn () => new Customer('a@example.com'), fn (EmailMessage $m) => (new EmailMessage)->subject('Empty'), 'EMAIL_INVALID_MESSAGE'],
         ];
     }
 
@@ -86,7 +94,7 @@ class NotificationChannelTest extends TestCase
 
     public static function providerRejections(): array
     {
-        return ['400' => [400], '403' => [403], '413' => [413]];
+        return ['400' => [400], '404' => [404], '413' => [413]];
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('providerRejections')]
@@ -99,6 +107,65 @@ class NotificationChannelTest extends TestCase
 
         Event::assertDispatched(NotificationFailed::class, fn (NotificationFailed $e) => ($e->data['code'] ?? null) === 'EMAIL_SEND_REJECTED'
             && str_contains($e->data['message'], "HTTP {$status}") && ($e->data['transient'] ?? null) === false);
+    }
+
+    public function test_non_runtime_sdk_errors_are_permanent(): void
+    {
+        // e.g. SendGrid\Mail\TypeException from the SDK's own input checks: report, never retry.
+        app()->instance(MailManager::class, new class([]) extends MailManager {
+            public function driver(?string $name = null): MailDriver
+            {
+                return new class implements MailDriver {
+                    public function send(array $message): array
+                    {
+                        throw new TypeException('"$emailAddress" must be a valid email address.');
+                    }
+                };
+            }
+        });
+        Event::fake([NotificationFailed::class]);
+
+        Notification::sendNow(new Customer('a@example.com'), new InvoiceReady());
+
+        Event::assertDispatched(NotificationFailed::class, fn (NotificationFailed $e) => ($e->data['code'] ?? null) === 'EMAIL_SEND_REJECTED'
+            && ($e->data['transient'] ?? null) === false);
+    }
+
+    public function test_array_route_sends_one_message_per_address_and_skips_suppressed(): void
+    {
+        $fake = SendGridFake::fake();
+        Suppression::create(['email' => 'gone@example.com', 'reason' => 'bounce']);
+
+        Notification::sendNow(new Customer(['ana@example.com' => 'Ana', 'bob@example.com', 'GONE@example.com']), new InvoiceReady());
+
+        $fake->assertSentCount(2)
+            ->assertSent('ana@example.com', fn (array $p) => $p['personalizations'][0]['to'] === [['name' => 'Ana', 'email' => 'ana@example.com']])
+            ->assertSent('bob@example.com', fn (array $p) => count($p['personalizations'][0]['to']) === 1)
+            ->assertNotSent('gone@example.com');
+    }
+
+    public function test_a_transient_failure_on_one_address_still_sends_the_others_then_throws(): void
+    {
+        $fake = SendGridFake::fake()->failNext(503);
+        Event::fake([NotificationFailed::class]);
+
+        try {
+            Notification::sendNow(new Customer(['ana@example.com', 'bob@example.com']), new InvoiceReady());
+            $this->fail('expected EmailNotificationException');
+        } catch (EmailNotificationException $e) {
+            $this->assertSame('EMAIL_SEND_FAILED', $e->errorCode());
+        }
+        $fake->assertSentCount(1)->assertSent('bob@example.com');
+    }
+
+    public function test_the_channel_notification_custom_arg_wins(): void
+    {
+        $fake = SendGridFake::fake();
+
+        Notification::sendNow(new Customer('a@example.com'), new InvoiceReady(tweak: fn (EmailMessage $m) => $m->customArgs(['notification' => 'Spoofed', 'order' => 'O-1'])));
+
+        $fake->assertNotificationSent(InvoiceReady::class, 'a@example.com')
+            ->assertSent('a@example.com', fn (array $p) => $p['personalizations'][0]['custom_args'] === ['notification' => InvoiceReady::class, 'order' => 'O-1']);
     }
 
     public function test_unknown_provider_is_permanent(): void
@@ -117,6 +184,8 @@ class NotificationChannelTest extends TestCase
             '500' => [500, 'HTTP 500'],
             '503' => [503, 'HTTP 503'],
             '429' => [429, 'HTTP 429'],
+            '401 credentials' => [401, 'HTTP 401'],
+            '403 credentials' => [403, 'HTTP 403'],
             'connection error' => [new \RuntimeException('Connection timed out'), 'request failed: Connection timed out'],
         ];
     }
@@ -180,16 +249,16 @@ class Customer
 {
     use Notifiable;
 
-    public function __construct(public ?string $email) {}
+    public function __construct(public string|array|null $email) {}
 
-    public function routeNotificationForEsolutionEmail(): ?string
+    public function routeNotificationForEsolutionEmail(): string|array|null
     {
         return $this->email;
     }
 
     public function getKey(): string
     {
-        return (string) $this->email;
+        return json_encode($this->email);
     }
 }
 

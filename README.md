@@ -152,18 +152,28 @@ $user->notify(new InvoiceReady());
 Notification::route('esolution-email', 'ana@example.com')->notify(new InvoiceReady());
 ```
 
-- **Address:** `routeNotificationForEsolutionEmail()` on the notifiable (a string, or `['ana@example.com' => 'Ana']`),
-  else its `mail` route (the `Notifiable` default is the `email` attribute). Lower-cased before sending.
+- **Address:** `routeNotificationForEsolutionEmail()` on the notifiable (a string, or an array like
+  `['ana@example.com' => 'Ana', 'bob@example.com']`), else its `mail` route (the `Notifiable` default is the `email`
+  attribute). Lower-cased; every address gets its own message (recipients never see each other). The channel returns
+  the provider responses keyed by address, or `null` when nothing was sent.
 - **Sender:** `from()` or `config('mail.from')`; provider = `provider()` or the configured strategy.
-- **Validation:** recipient and sender must be valid addresses without line breaks; subject, names and header values
+- **Validation:** recipient and sender must be valid addresses (`email:rfc,filter`: no `a@localhost`, dotless domains or
+  quoted local parts) without line breaks; one invalid address rejects the whole notification; the message needs html
+  or text content; subject, names and header values
   must not contain line breaks; custom headers follow the same allow-list as the broadcast API (no `From`, `To`,
   `Bcc`, `Reply-To`, `Subject`, `Content-*`, ...).
 - **Suppressed addresses** (`le_suppressions`, e.g. after a bounce) are skipped: nothing is sent, no error.
 - **Failures:** every failure dispatches `NotificationFailed` (channel `esolution-email`, `data`: `code`, `message`,
   `exception` (`ESolution\LaravelEmail\Notifications\EmailNotificationException`), `transient`).
-  - Permanent, not thrown (retrying cannot help): `EMAIL_INVALID_ADDRESS`, `EMAIL_HEADER_REJECTED`, `EMAIL_SEND_REJECTED`
-    (SendGrid 4xx except 429, or an unknown provider key). The send returns `null`.
-  - Transient, thrown so the queue retries: `EMAIL_SEND_FAILED` (SendGrid 5xx or 429, timeout, connection error).
+  - Permanent, not thrown (retrying cannot help): `EMAIL_INVALID_ADDRESS`, `EMAIL_INVALID_MESSAGE`,
+    `EMAIL_HEADER_REJECTED`, `EMAIL_SEND_REJECTED` (other SendGrid 4xx, an unknown provider key, or an SDK input error).
+    Laravel then still fires `NotificationSent`, with a `null` response.
+  - Transient, thrown so the queue retries with its backoff: `EMAIL_SEND_FAILED` (SendGrid 5xx, 429, 401/403 =
+    API key or permission problem, timeout, connection error). With several addresses the others are still sent and
+    the first transient failure is thrown afterwards, so a retry can repeat the addresses that succeeded.
+  - Alert on it: listen to `NotificationFailed` where `channel === 'esolution-email'` and page on `EMAIL_SEND_FAILED`
+    (`transient: true`; repeated 401/403 means the SendGrid key is wrong or revoked) and on a spike of
+    `EMAIL_SEND_REJECTED`; log `EMAIL_INVALID_*` / `EMAIL_HEADER_REJECTED` as data problems.
 - Each send carries the SendGrid custom arg `notification` (class name), returned on event webhooks.
 - **Testing:** `SendGridFake::fake()` then `->assertNotificationSent(InvoiceReady::class, 'ana@example.com')`,
   `->assertNotificationNotSent(...)` (recipient optional), `->notificationSends($class, ?$to)`. Laravel's
