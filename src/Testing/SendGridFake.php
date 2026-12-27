@@ -139,6 +139,32 @@ class SendGridFake
         return $this->assertSentCount(0);
     }
 
+    /**
+     * Assert EmailChannel (`esolution-email`) delivered $notification (class name) to $to, or to anyone when $to
+     * is null. Channel sends are real SendGrid sends tagged with custom_args.notification.
+     */
+    public function assertNotificationSent(string $notification, ?string $to = null): static
+    {
+        PHPUnit::assertNotEmpty($this->notificationSends($notification, $to), "Notification [$notification] was not sent".($to ? " to [$to]." : '.'));
+
+        return $this;
+    }
+
+    public function assertNotificationNotSent(string $notification, ?string $to = null): static
+    {
+        PHPUnit::assertEmpty($this->notificationSends($notification, $to), "Notification [$notification] was sent unexpectedly".($to ? " to [$to]." : '.'));
+
+        return $this;
+    }
+
+    /** @return list<array{provider: string, payload: array}> channel sends of $notification (all recipients when $to is null) */
+    public function notificationSends(string $notification, ?string $to = null): array
+    {
+        $isIt = fn (array $p) => ($p['personalizations'][0]['custom_args']['notification'] ?? null) === $notification;
+
+        return array_values($to === null ? array_filter($this->sent, fn ($s) => $isIt($s['payload'])) : $this->matching($to, $isIt));
+    }
+
     /** Signing key for SendGridWebhook. */
     public function webhookKey(): \OpenSSLAsymmetricKey
     {

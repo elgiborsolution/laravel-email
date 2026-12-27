@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use ESolution\LaravelEmail\Models\{Broadcast, BroadcastRecipient};
 use ESolution\LaravelEmail\Jobs\SendEmailJob;
+use ESolution\LaravelEmail\Support\HeaderGuard;
 
 class BroadcastController extends Controller
 {
@@ -25,7 +26,7 @@ class BroadcastController extends Controller
             'custom_args' => 'nullable|array',
         ]);
         foreach (array_keys($data['headers'] ?? []) as $name) {
-            if (!$this->isAllowedHeaderName((string) $name)) {
+            if (!HeaderGuard::allowedName((string) $name)) {
                 throw ValidationException::withMessages(['headers' => "Header [$name] is not allowed."]);
             }
         }
@@ -82,17 +83,5 @@ class BroadcastController extends Controller
         }
         $broadcast->update(['status' => 'sending']);
         return ApiResponse::enabled() ? ApiResponse::success(['queued' => $i]) : response()->json(['queued' => $i]);
-    }
-
-    /** Custom headers must not override addressing, content or headers the package sets itself. */
-    protected function isAllowedHeaderName(string $name): bool
-    {
-        if (!preg_match('/^[A-Za-z0-9-]+$/', $name)) {
-            return false;
-        }
-        $reserved = '/^(from|to|cc|bcc|reply-to|subject|content-.*|mime-version|return-path|sender'
-            .(config('esolution_email.list_unsubscribe') ? '|list-unsubscribe|list-unsubscribe-post' : '').')$/i';
-
-        return !preg_match($reserved, $name);
     }
 }
