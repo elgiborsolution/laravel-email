@@ -14,8 +14,9 @@ use Illuminate\Support\Facades\Validator;
  * Laravel notification channel `esolution-email`: sends toEsolutionEmail($notifiable) through the package's
  * MailManager (SendGrid driver), so event webhooks and the suppression list apply. Address: the notifiable's
  * routeNotificationForEsolutionEmail(), else its `mail` route (Notifiable default: the `email` attribute).
- * Invalid input or a provider failure dispatches NotificationFailed (data: code, message, exception) and then throws
- * EmailNotificationException, so queued notifications retry and synchronous callers see the error.
+ * Every failure dispatches NotificationFailed (data: code, message, exception, transient). Permanent failures (invalid
+ * address, rejected header, unknown provider, provider 4xx except 429) then return null: retrying cannot help.
+ * Transient failures (5xx, 429, timeouts/connection errors) throw EmailNotificationException so the queue retries.
  * Suppressed addresses are skipped silently.
  */
 class EmailChannel
@@ -24,7 +25,7 @@ class EmailChannel
 
     public function __construct(private Dispatcher $events) {}
 
-    /** @return array{provider_message_id: ?string}|null null when the address is suppressed */
+    /** @return array{provider_message_id: ?string}|null null when the address is suppressed or the failure is permanent */
     public function send(object $notifiable, Notification $notification): ?array
     {
         try {
@@ -39,10 +40,14 @@ class EmailChannel
             return $this->deliver($to, $message, $notification);
         } catch (EmailNotificationException $e) {
             $this->events->dispatch(new NotificationFailed($notifiable, $notification, self::NAME, [
-                'code' => $e->errorCode(), 'message' => $e->getMessage(), 'exception' => $e,
+                'code' => $e->errorCode(), 'message' => $e->getMessage(), 'exception' => $e, 'transient' => $e->transient(),
             ]));
 
-            throw $e;
+            if ($e->transient()) {
+                throw $e;
+            }
+
+            return null;
         }
     }
 
@@ -93,9 +98,14 @@ class EmailChannel
                 'headers' => $message->headers,
                 'custom_args' => $message->customArgs + ['notification' => $notification::class],
             ]);
-        } catch (\RuntimeException|\InvalidArgumentException $e) {
-            // Driver messages carry no credentials (SendGridDriver); unknown provider keys land here too.
-            throw new EmailNotificationException($e->getMessage(), EmailNotificationException::SEND_FAILED, $e);
+        } catch (\InvalidArgumentException $e) {
+            // Unknown/unsupported provider key: configuration error, permanent.
+            throw new EmailNotificationException($e->getMessage(), EmailNotificationException::SEND_REJECTED, $e);
+        } catch (\RuntimeException $e) {
+            // SendGridDriver: code = HTTP status on a rejection, 0 on a transport error (messages carry no credentials).
+            $status = $e->getCode();
+            $permanent = $status >= 400 && $status < 500 && $status !== 429;
+            throw new EmailNotificationException($e->getMessage(), $permanent ? EmailNotificationException::SEND_REJECTED : EmailNotificationException::SEND_FAILED, $e);
         }
     }
 

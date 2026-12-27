@@ -66,7 +66,8 @@ class SendGridDriver implements MailDriver
             throw new RuntimeException('SendGrid request failed: '.$e->getMessage(), 0);
         }
         if ($resp->statusCode() < 200 || $resp->statusCode() >= 300) {
-            throw new RuntimeException('SendGrid rejected the message (HTTP '.$resp->statusCode().').');
+            // Code = HTTP status, so callers can tell permanent (4xx) from transient (429, 5xx) rejections.
+            throw new RuntimeException('SendGrid rejected the message (HTTP '.$resp->statusCode().').', $resp->statusCode());
         }
 
         foreach ($resp->headers(true) as $name => $value) {

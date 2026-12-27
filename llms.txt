@@ -6,7 +6,7 @@
 - Requires `elgibor-solution/laravel-support` ^1.1. Optional response envelope (`ELGIBOR_RESPONSE_ENVELOPE=true`) on the admin API; off = 2.x bodies.
 - Permissions: `Email.Templates.View|Create`, `Email.Broadcasts.Create|Edit|Send`, `Email.Suppressions.View|Create|Delete`.
 - No package events; state is in `le_broadcast_recipients` and `le_email_events`.
-- Notification channel `esolution-email` (`toEsolutionEmail()` returns `Notifications\EmailMessage`): sends through the SendGrid sender, skips suppressed addresses, rejects invalid addresses and header injection, `NotificationFailed` + `EmailNotificationException` on failure. Fake: `SendGridFake::assertNotificationSent()`.
+- Notification channel `esolution-email` (`toEsolutionEmail()` returns `Notifications\EmailMessage`): sends through the SendGrid sender, skips suppressed addresses, rejects invalid addresses and header injection, `NotificationFailed` on every failure, only transient ones (5xx/429/transport) thrown. Fake: `SendGridFake::assertNotificationSent()`.
 
 ## Docs
 

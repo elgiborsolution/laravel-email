@@ -32,9 +32,11 @@ php artisan queue:work                                       # sends run as queu
   `customArgs(array)`, `provider($key)`). Address: `routeNotificationFor('esolution-email')`, else the `mail` route. Validates
   addresses (`email` rule, no CR/LF), subject/names/header values (no CR/LF) and header names (`Support\HeaderGuard::allowedName`,
   shared with the broadcast API); skips suppressed addresses (returns null); sends via `MailManager::driver($message->provider)`
-  with custom arg `notification` = class. Failures: dispatch `NotificationFailed` (`data` code/message/exception), then throw
-  `Notifications\EmailNotificationException` (`ApiException`; `EMAIL_INVALID_ADDRESS` / `EMAIL_HEADER_REJECTED` 422,
-  `EMAIL_SEND_FAILED` 502).
+  with custom arg `notification` = class. Every failure dispatches `NotificationFailed` (`data` code/message/exception/transient).
+  Permanent (`EMAIL_INVALID_ADDRESS`, `EMAIL_HEADER_REJECTED` 422; `EMAIL_SEND_REJECTED` 502 = SendGrid 4xx except 429 or
+  unknown provider) return null, never thrown. Transient (`EMAIL_SEND_FAILED` 502 = 5xx/429/transport error) throw
+  `Notifications\EmailNotificationException` (`ApiException`, `transient()`) so the queue retries. `SendGridDriver`
+  rejections carry the HTTP status as the exception code (0 = transport error).
 - `ESolution\LaravelEmail\Jobs\SendEmailJob(int $broadcastId, int $recipientId)` — claims, renders and sends one recipient; 3 tries, backoff 60s/300s.
 - Models (`ESolution\LaravelEmail\Models`): `EmailTemplate` (`le_email_templates`), `Broadcast` (`le_broadcasts`),
   `BroadcastRecipient` (`le_broadcast_recipients`, `idForToken(?string $token): ?int` resolves aliased tokens),

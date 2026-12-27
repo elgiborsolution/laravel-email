@@ -72,25 +72,59 @@ class NotificationChannelTest extends TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('badInput')]
-    public function test_rejects_invalid_addresses_and_header_injection_and_fires_notification_failed(\Closure $notifiable, ?\Closure $tweak, string $code): void
+    public function test_permanent_input_errors_fire_notification_failed_and_do_not_throw(\Closure $notifiable, ?\Closure $tweak, string $code): void
     {
         $fake = SendGridFake::fake();
         Event::fake([NotificationFailed::class]);
 
-        try {
-            Notification::sendNow($notifiable(), new InvoiceReady(tweak: $tweak));
-            $this->fail('expected EmailNotificationException');
-        } catch (EmailNotificationException $e) {
-            $this->assertSame($code, $e->errorCode());
-        }
+        Notification::sendNow($notifiable(), new InvoiceReady(tweak: $tweak));
 
         $fake->assertNothingSent();
-        Event::assertDispatched(NotificationFailed::class, fn (NotificationFailed $e) => $e->channel === 'esolution-email' && ($e->data['code'] ?? null) === $code);
+        Event::assertDispatched(NotificationFailed::class, fn (NotificationFailed $e) => $e->channel === 'esolution-email'
+            && ($e->data['code'] ?? null) === $code && ($e->data['transient'] ?? null) === false);
     }
 
-    public function test_provider_failure_fires_notification_failed_and_rethrows(): void
+    public static function providerRejections(): array
     {
-        SendGridFake::fake()->failNext(503);
+        return ['400' => [400], '403' => [403], '413' => [413]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('providerRejections')]
+    public function test_permanent_provider_rejection_fires_notification_failed_and_does_not_throw(int $status): void
+    {
+        SendGridFake::fake()->failNext($status);
+        Event::fake([NotificationFailed::class]);
+
+        Notification::sendNow(new Customer('a@example.com'), new InvoiceReady());
+
+        Event::assertDispatched(NotificationFailed::class, fn (NotificationFailed $e) => ($e->data['code'] ?? null) === 'EMAIL_SEND_REJECTED'
+            && str_contains($e->data['message'], "HTTP {$status}") && ($e->data['transient'] ?? null) === false);
+    }
+
+    public function test_unknown_provider_is_permanent(): void
+    {
+        SendGridFake::fake();
+        Event::fake([NotificationFailed::class]);
+
+        Notification::sendNow(new Customer('a@example.com'), new InvoiceReady(tweak: fn (EmailMessage $m) => $m->provider('nope')));
+
+        Event::assertDispatched(NotificationFailed::class, fn (NotificationFailed $e) => ($e->data['code'] ?? null) === 'EMAIL_SEND_REJECTED');
+    }
+
+    public static function transientFailures(): array
+    {
+        return [
+            '500' => [500, 'HTTP 500'],
+            '503' => [503, 'HTTP 503'],
+            '429' => [429, 'HTTP 429'],
+            'connection error' => [new \RuntimeException('Connection timed out'), 'request failed: Connection timed out'],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('transientFailures')]
+    public function test_transient_provider_failure_fires_notification_failed_and_throws(int|\Throwable $failure, string $message): void
+    {
+        SendGridFake::fake()->failNext($failure);
         Event::fake([NotificationFailed::class]);
 
         try {
@@ -98,9 +132,10 @@ class NotificationChannelTest extends TestCase
             $this->fail('expected EmailNotificationException');
         } catch (EmailNotificationException $e) {
             $this->assertSame('EMAIL_SEND_FAILED', $e->errorCode());
-            $this->assertStringContainsString('HTTP 503', $e->getMessage());
+            $this->assertTrue($e->transient());
+            $this->assertStringContainsString($message, $e->getMessage());
         }
-        Event::assertDispatched(NotificationFailed::class, fn (NotificationFailed $e) => ($e->data['code'] ?? null) === 'EMAIL_SEND_FAILED');
+        Event::assertDispatched(NotificationFailed::class, fn (NotificationFailed $e) => ($e->data['code'] ?? null) === 'EMAIL_SEND_FAILED' && ($e->data['transient'] ?? null) === true);
     }
 
     public function test_suppressed_address_is_skipped(): void

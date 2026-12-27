@@ -5,14 +5,18 @@ namespace ESolution\LaravelEmail\Notifications;
 use ElgiborSolution\Support\Contracts\ApiException;
 use RuntimeException;
 
-/** Raised by EmailChannel (after NotificationFailed is dispatched). Messages never contain credentials. */
+/** EmailChannel failure (reported via NotificationFailed; only transient ones are thrown). Messages never contain credentials. */
 class EmailNotificationException extends RuntimeException implements ApiException
 {
     public const INVALID_ADDRESS = 'EMAIL_INVALID_ADDRESS';
 
     public const HEADER_REJECTED = 'EMAIL_HEADER_REJECTED';
 
+    /** Transient provider failure (5xx, 429, timeout, connection error): thrown so the queue retries. */
     public const SEND_FAILED = 'EMAIL_SEND_FAILED';
+
+    /** Permanent provider rejection (4xx except 429, unknown provider): not retried. */
+    public const SEND_REJECTED = 'EMAIL_SEND_REJECTED';
 
     public function __construct(string $message, private string $code_, ?\Throwable $previous = null)
     {
@@ -26,6 +30,12 @@ class EmailNotificationException extends RuntimeException implements ApiExceptio
 
     public function status(): int
     {
-        return $this->code_ === self::SEND_FAILED ? 502 : 422;
+        return in_array($this->code_, [self::SEND_FAILED, self::SEND_REJECTED], true) ? 502 : 422;
+    }
+
+    /** Worth retrying: only SEND_FAILED. */
+    public function transient(): bool
+    {
+        return $this->code_ === self::SEND_FAILED;
     }
 }
